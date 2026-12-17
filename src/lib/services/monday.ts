@@ -1,0 +1,167 @@
+import type { Rental } from "@/lib/domain/types";
+import type { Store } from "./store";
+import { env } from "./config";
+
+/**
+ * Monday.com adapter. Each rental is one item on the Rentals board.
+ * Staff-readable columns are kept in sync; the "Data" long-text column
+ * holds the full record so nothing is lost between columns.
+ * Run `npm run setup:monday` to create the board with these columns.
+ */
+export const MONDAY_COLUMNS = {
+  phone: { title: "Phone", type: "phone" },
+  email: { title: "Email", type: "email" },
+  items: { title: "Items", type: "long_text" },
+  pickup: { title: "Pickup date", type: "date" },
+  due: { title: "Due date", type: "date" },
+  status: { title: "Rental status", type: "status" },
+  card: { title: "Card last 4", type: "text" },
+  fee: { title: "Late fee charged", type: "numbers" },
+  sent: { title: "Reminders sent", type: "text" },
+  data: { title: "Data", type: "long_text" },
+} as const;
+
+type Key = keyof typeof MONDAY_COLUMNS;
+
+export async function mondayQuery<T = unknown>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
+  const res = await fetch("https://api.monday.com/v2", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: env("MONDAY_API_TOKEN"), "API-Version": "2024-10" },
+    body: JSON.stringify({ query, variables }),
+    cache: "no-store",
+  });
+  const json = (await res.json()) as { data?: T; errors?: { message: string }[]; error_message?: string };
+  if (!res.ok || json.errors || json.error_message)
+    throw new Error(`Monday.com: ${json.errors?.map((e) => e.message).join("; ") || json.error_message || res.statusText}`);
+  return json.data as T;
+}
+
+let columnIds: Record<Key, string> | null = null;
+
+async function columns(board: string): Promise<Record<Key, string>> {
+  if (columnIds) return columnIds;
+  const d = await mondayQuery<{ boards: { columns: { id: string; title: string }[] }[] }>(
+    `query ($b: [ID!]) { boards(ids: $b) { columns { id title } } }`,
+    { b: [board] },
+  );
+  const byTitle = new Map(d.boards[0]?.columns.map((c) => [c.title.toLowerCase(), c.id]));
+  const out = {} as Record<Key, string>;
+  for (const [k, c] of Object.entries(MONDAY_COLUMNS)) {
+    const id = byTitle.get(c.title.toLowerCase());
+    if (!id) throw new Error(`Monday.com board is missing the "${c.title}" column. Run npm run setup:monday.`);
+    out[k as Key] = id;
+  }
+  columnIds = out;
+  return out;
+}
+
+const statusLabel = { reserved: "Reserved", ready: "Ready", out: "Out", returned: "Returned" } as const;
+
+function values(r: Rental, c: Record<Key, string>) {
+  return {
+    [c.phone]: { phone: r.phone, countryShortName: "US" },
+    [c.email]: { email: r.email, text: r.email },
+    [c.items]: { text: r.items },
+    [c.pickup]: { date: r.pickupDate },
+    [c.due]: { date: r.dueDate },
+    [c.status]: { label: statusLabel[r.status] },
+    [c.card]: r.cardLast4,
+    [c.fee]: String(r.lateFeeCharged),
+    [c.sent]: r.remindersSent.join(", "),
+    [c.data]: { text: JSON.stringify(r) },
+  };
+}
+
+interface Item {
+  id: string;
+  name: string;
+  column_values: { id: string; text: string | null }[];
+}
+
+function toRental(item: Item, c: Record<Key, string>): Rental | undefined {
+  const raw = item.column_values.find((v) => v.id === c.data)?.text;
+  if (!raw) return undefined;
+  try {
+    return { ...(JSON.parse(raw) as Rental), id: item.id };
+  } catch {
+    return undefined;
+  }
+}
+
+export function mondayRentals(local: Store): Pick<Store, "listRentals" | "getRental" | "findRentalByPhone" | "findRentalByToken" | "createRental" | "updateRental"> {
+  const board = env("MONDAY_RENTALS_BOARD_ID");
+  const groupId = env("MONDAY_GROUP_ID") || undefined;
+  void local;
+
+  async function all(): Promise<Rental[]> {
+    const c = await columns(board);
+    const out: Rental[] = [];
+    let cursor: string | null = null;
+    do {
+      const d: { boards?: { items_page: { cursor: string | null; items: Item[] } }[]; next_items_page?: { cursor: string | null; items: Item[] } } =
+        cursor
+          ? await mondayQuery(`query ($c: String!) { next_items_page(cursor: $c, limit: 200) { cursor items { id name column_values(ids: ["${c.data}"]) { id text } } } }`, { c: cursor })
+          : await mondayQuery(`query ($b: [ID!]) { boards(ids: $b) { items_page(limit: 200) { cursor items { id name column_values(ids: ["${c.data}"]) { id text } } } } }`, { b: [board] });
+      const page: { cursor: string | null; items: Item[] } = cursor ? d.next_items_page! : d.boards![0].items_page;
+      for (const it of page.items) {
+        const r = toRental(it, c);
+        if (r) out.push(r);
+      }
+      cursor = page.cursor;
+    } while (cursor);
+    return out.sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+  }
+
+  return {
+    listRentals: all,
+    async getRental(id) {
+      const c = await columns(board);
+      const d = await mondayQuery<{ items: Item[] }>(`query ($i: [ID!]) { items(ids: $i) { id name column_values(ids: ["${c.data}"]) { id text } } }`, { i: [id] });
+      return d.items[0] ? toRental(d.items[0], c) : undefined;
+    },
+    async findRentalByPhone(phone) {
+      const digits = phone.replace(/\D/g, "").slice(-10);
+      const list = (await all()).filter((r) => r.phone.replace(/\D/g, "").slice(-10) === digits);
+      return list.find((r) => r.status === "out") ?? list.at(-1);
+    },
+    async findRentalByToken(t) {
+      return (await all()).find((r) => r.measureToken === t);
+    },
+    async createRental(input) {
+      const c = await columns(board);
+      const draft: Rental = { ...input, id: "pending", createdAt: new Date().toISOString() };
+      const d = await mondayQuery<{ create_item: { id: string } }>(
+        `mutation ($b: ID!, $g: String, $n: String!, $v: JSON!) { create_item(board_id: $b, group_id: $g, item_name: $n, column_values: $v, create_labels_if_missing: true) { id } }`,
+        { b: board, g: groupId, n: input.customerName, v: JSON.stringify(values(draft, c)) },
+      );
+      const rental = { ...draft, id: d.create_item.id };
+      await mondayQuery(`mutation ($b: ID!, $i: ID!, $v: JSON!) { change_multiple_column_values(board_id: $b, item_id: $i, column_values: $v) { id } }`, {
+        b: board,
+        i: rental.id,
+        v: JSON.stringify({ [c.data]: { text: JSON.stringify(rental) } }),
+      });
+      return rental;
+    },
+    async updateRental(id, patch) {
+      const c = await columns(board);
+      const current = await this.getRental(id);
+      if (!current) throw new Error("Rental not found");
+      const next = { ...current, ...patch, id };
+      await mondayQuery(
+        `mutation ($b: ID!, $i: ID!, $v: JSON!) { change_multiple_column_values(board_id: $b, item_id: $i, column_values: $v, create_labels_if_missing: true) { id } }`,
+        { b: board, i: id, v: JSON.stringify(values(next, c)) },
+      );
+      return next;
+    },
+  };
+}
+
+/** Post a message to the rental's Monday.com updates feed (best effort). */
+export async function mondayNote(itemId: string, body: string) {
+  if (!env("MONDAY_API_TOKEN") || !env("MONDAY_RENTALS_BOARD_ID")) return;
+  try {
+    await mondayQuery(`mutation ($i: ID!, $b: String!) { create_update(item_id: $i, body: $b) { id } }`, { i: itemId, b: body });
+  } catch {
+    /* the local message log still has it */
+  }
+}
