@@ -38,7 +38,7 @@ export default async function WeddingPage({ params }: { params: Promise<{ id: st
           </div>
         </Card>
       </FadeIn>
-      <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
+      <div className="grid gap-6 lg:grid-cols-[1fr_20rem] [&>*]:min-w-0">
         <section aria-labelledby="h-party">
           <SectionTitle count={members.length} action={<ButtonLink href={`/rentals/new?wedding=${w.id}`} variant="outline" icon={<Plus className="size-4" aria-hidden />}>Add groomsman</ButtonLink>}>
             <span id="h-party">The party</span>

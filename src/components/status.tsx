@@ -1,5 +1,5 @@
 import type { DisplayStatus } from "@/lib/domain/types";
-import { cn } from "./ui";
+import { cn } from "@/lib/cn";
 
 const map: Record<DisplayStatus, { label: string; cls: string; dot: string }> = {
   reserved: { label: "Reserved", cls: "bg-info-soft text-info", dot: "bg-info" },

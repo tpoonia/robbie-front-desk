@@ -51,19 +51,19 @@ export default async function RentalPage({ params }: { params: Promise<{ id: str
           </div>
           <dl className="grid gap-px bg-line sm:grid-cols-2 lg:grid-cols-4">
             <Info icon={<Phone className="size-4" />} label="Phone"><a href={`tel:${r.phone}`} className="hover:underline">{fmtPhone(r.phone)}</a></Info>
-            <Info icon={<Mail className="size-4" />} label="Email">{r.email ? <a href={`mailto:${r.email}`} className="break-all hover:underline">{r.email}</a> : <span className="text-muted">None</span>}</Info>
+            <Info icon={<Mail className="size-4" />} label="Email">{r.email ? <a href={`mailto:${r.email}`} title={r.email} className="block truncate hover:underline">{r.email}</a> : <span className="text-muted">None</span>}</Info>
             <Info icon={<CalendarDays className="size-4" />} label="Pickup → due">{fmtDate(r.pickupDate)} → <strong>{fmtDate(r.dueDate)}</strong>{r.status === "out" && <span className="block text-sm text-muted">Due {relDays(r.daysToDue)}</span>}</Info>
             <Info icon={<CreditCard className="size-4" />} label="Card on file">{r.cardLast4 ? `${r.cardBrand ?? "Card"} ···· ${r.cardLast4}` : <span className="text-muted">No card</span>}</Info>
           </dl>
         </Card>
       </FadeIn>
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
+      <div className="grid gap-6 lg:grid-cols-[1fr_20rem] [&>*]:min-w-0">
         <section aria-labelledby="h-activity">
           <SectionTitle count={messages.length}><span id="h-activity">Activity</span></SectionTitle>
           <Timeline messages={messages} />
         </section>
-        <aside className="space-y-4">
+        <aside className="order-first space-y-4 lg:order-none">
           <RentalActions r={r} />
           {(r.fee.amount > 0 || r.lateFeeCharged > 0) && (
             <Card className="p-5">

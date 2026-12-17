@@ -36,7 +36,7 @@ export function DemoPhone({ open, onClose }: { open: boolean; onClose: () => voi
     fetch("/api/rentals").then((x) => x.json()).then((r) => {
       const list: RentalLite[] = (r.rentals ?? []).filter((x: RentalLite) => x.status !== "returned");
       setRentals(list);
-      setWho((w) => w || list[0]?.phone || "");
+      setWho((w) => w || "all");
     });
     const t = setInterval(load, 2500);
     const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -44,13 +44,14 @@ export function DemoPhone({ open, onClose }: { open: boolean; onClose: () => voi
     return () => { stop = true; clearInterval(t); window.removeEventListener("keydown", esc); };
   }, [open, onClose]);
 
-  const shown = messages.filter((m) => m.channel !== "note");
+  const d10 = (p?: string) => (p ?? "").replace(/\D/g, "").slice(-10);
+  const shown = messages.filter((m) => m.channel !== "note" && (who === "all" || !who || d10(m.to) === d10(who) || d10(m.from) === d10(who) || (m.channel === "email" && rentals.find((r) => r.phone === who)?.customerName === m.customerName)));
   useEffect(() => {
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" });
   }, [shown.length]);
 
   async function send(body: string) {
-    if (!body.trim() || !who) return;
+    if (!body.trim() || !who || who === "all") return toast({ kind: "info", title: "Pick a customer first", body: "Choose who is texting in the “Show” list." });
     setSending(true);
     const res = await fetch("/api/demo/reply", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone: who, body }) });
     const json = await res.json();
@@ -149,8 +150,9 @@ export function DemoPhone({ open, onClose }: { open: boolean; onClose: () => voi
                 className="space-y-2 border-t border-line bg-white p-3"
               >
                 <div className="flex items-center gap-2">
-                  <label htmlFor="demo-who" className="text-xs font-medium text-muted">Reply as</label>
+                  <label htmlFor="demo-who" className="text-xs font-medium text-muted">Show</label>
                   <select id="demo-who" value={who} onChange={(e) => setWho(e.target.value)} className="min-h-9 flex-1 rounded-lg border border-line bg-white px-2 text-sm">
+                    <option value="all">All customers</option>
                     {rentals.map((r) => <option key={r.id} value={r.phone}>{r.customerName}</option>)}
                   </select>
                 </div>
@@ -161,7 +163,7 @@ export function DemoPhone({ open, onClose }: { open: boolean; onClose: () => voi
                 </div>
                 <div className="flex gap-2">
                   <label htmlFor="demo-text" className="sr-only">Customer message</label>
-                  <input id="demo-text" value={text} onChange={(e) => setText(e.target.value)} placeholder="Text the shop…" className="min-h-11 flex-1 rounded-full border border-line px-4 text-[15px] focus:border-brass focus:outline-none" />
+                  <input id="demo-text" value={text} onChange={(e) => setText(e.target.value)} placeholder={who === "all" ? "Pick a customer to text as" : "Text the shop…"} className="min-h-11 flex-1 rounded-full border border-line px-4 text-[15px] focus:border-brass focus:outline-none" />
                   <button type="submit" disabled={sending || !text.trim()} aria-label="Send" className="grid size-11 place-items-center rounded-full bg-info text-white disabled:opacity-40">
                     <Send className="size-4" />
                   </button>

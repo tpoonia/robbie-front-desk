@@ -49,7 +49,7 @@ export function template(
         sms: "",
         emailSubject: "",
         emailBody: "",
-        voice: `Hello ${name}, this is an automated reminder from ${shop.name}. Your rental is due back today. We are at 149 West 36th Street, and we're open until closing today. After today, a late fee of ${shop.lateFeePerDay} dollars per day applies. If you have questions, call us at 2 1 2, 9 0 4, 1 3 8 4. Thank you.`,
+        voice: `Hello ${name}, this is an automated reminder from Robbie and Company. Your rental is due back today. We are at 149 West 36th Street, and we're open until closing today. After today, a late fee of ${shop.lateFeePerDay} dollars per day applies. If you have questions, call us at 2 1 2, 9 0 4, 1 3 8 4. Thank you.`,
       };
     case "thanks":
       return {

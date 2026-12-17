@@ -59,7 +59,7 @@ export default async function TodayPage() {
         ))}
       </Stagger>
 
-      <div className="grid gap-8 xl:grid-cols-[1fr_22rem]">
+      <div className="grid gap-8 xl:grid-cols-[1fr_22rem] [&>*]:min-w-0">
         <div className="space-y-8">
           <section aria-labelledby="h-overdue">
             <SectionTitle count={overdue.length}><span id="h-overdue">Overdue</span></SectionTitle>

@@ -6,7 +6,7 @@ import { Button } from "./ui";
 import { useToast } from "./toast";
 import { money } from "@/lib/format";
 
-export function ChargeButton({ id, amount, last4, name, size = "sm" }: { id: string; amount: number; last4: string; name: string; size?: "sm" | "md" }) {
+export function ChargeButton({ id, amount, last4, name, size = "sm", full }: { id: string; amount: number; last4: string; name: string; size?: "sm" | "md"; full?: boolean }) {
   const [busy, setBusy] = useState(false);
   const router = useRouter();
   const toast = useToast();
@@ -22,8 +22,8 @@ export function ChargeButton({ id, amount, last4, name, size = "sm" }: { id: str
     router.refresh();
   }
   return (
-    <Button variant="danger" size={size} loading={busy} onClick={charge} icon={<CreditCard className="size-4" aria-hidden />} className="relative z-10 shrink-0">
-      <span className="hidden sm:inline">Charge</span> {money(amount)}
+    <Button variant="danger" size={size} loading={busy} onClick={charge} icon={<CreditCard className="size-4" aria-hidden />} className={full ? "w-full" : "relative z-10 shrink-0"}>
+      {full ? `Charge ${money(amount)} late fee` : <><span className="hidden sm:inline">Charge</span> {money(amount)}</>}
     </Button>
   );
 }

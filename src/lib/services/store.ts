@@ -185,12 +185,13 @@ function seed(): Db {
   const weddings: Wedding[] = [
     { id: wid, name: "Lee–Moreno wedding", weddingDate: addDays(t, 8), groomName: "Ethan Lee", groomPhone: "+12125550101", groomEmail: "ethan.lee@example.com", fittingDate: addDays(t, 3), statusToken: "leemorenostatus1", createdAt: now },
   ];
-  const at = (daysAgo: number, h: number) => new Date(Date.now() - daysAgo * 86400000 - h * 3600000).toISOString();
+  // Times in New York (UTC-5 in winter): 10am reminders, 3pm calls.
+  const at = (d: string, nyHour: number, min = 0) => `${d}T${String(nyHour + 5).padStart(2, "0")}:${String(min).padStart(2, "0")}:00.000Z`;
   const messages: Message[] = [
-    { id: "m_s1", rentalId: "r_demo2", channel: "sms", direction: "out", to: "+12125550178", key: "d2", body: "Hi Marcus, a reminder that your Robbie & Co. rental is due back in 2 days. Late returns are $40/day. Reply with any questions. — Robbie & Co.", status: "delivered", at: at(1, 4) },
-    { id: "m_s2", rentalId: "r_demo3", channel: "sms", direction: "out", to: "+12125550113", key: "d1", body: "Hi Daniel, a reminder that your Robbie & Co. rental is due back tomorrow. Late returns are $40/day. Reply with any questions. — Robbie & Co.", status: "delivered", at: at(1, 4) },
-    { id: "m_s3", rentalId: "r_demo4", channel: "call", direction: "out", to: "+12125550199", key: "call", body: "Due-day reminder call — no answer, voicemail left.", status: "delivered", at: at(2, 0) },
-    { id: "m_s4", rentalId: "r_demo4", channel: "sms", direction: "in", from: "+12125550199", body: "Sorry! Can my brother drop it off on Saturday instead?", status: "flagged", ai: { kind: "flag", reason: "Someone else returning it", suggestedReply: "Hi Anthony, of course your brother can drop it off. The late fee is $40 per day until it's back, so Saturday would add to the current total. — Robbie & Co." }, at: at(0, 5) },
+    { id: "m_s1", rentalId: "r_demo2", channel: "sms", direction: "out", to: "+12125550178", key: "d2", body: "Hi Marcus, a reminder that your Robbie & Co. rental is due back in 2 days. Late returns are $40/day. Reply with any questions. — Robbie & Co.", status: "delivered", at: at(addDays(t, -1), 10) },
+    { id: "m_s2", rentalId: "r_demo3", channel: "sms", direction: "out", to: "+12125550113", key: "d1", body: "Hi Daniel, a reminder that your Robbie & Co. rental is due back tomorrow. Late returns are $40/day. Reply with any questions. — Robbie & Co.", status: "delivered", at: at(addDays(t, -1), 10, 1) },
+    { id: "m_s3", rentalId: "r_demo4", channel: "call", direction: "out", to: "+12125550199", key: "call", body: "Due-day reminder call — no answer, voicemail left.", status: "delivered", at: at(addDays(t, -2), 15) },
+    { id: "m_s4", rentalId: "r_demo4", channel: "sms", direction: "in", from: "+12125550199", body: "Sorry! Can my brother drop it off on Saturday instead?", status: "flagged", ai: { kind: "flag", reason: "Someone else returning it", suggestedReply: "Hi Anthony, of course your brother can drop it off. The late fee is $40 per day until it's back, so Saturday would add to the current total. — Robbie & Co." }, at: at(addDays(t, -1), 17, 42) },
   ];
   return { rentals, weddings, messages, settings: {} };
 }

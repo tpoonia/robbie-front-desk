@@ -4,9 +4,8 @@ import { forwardRef } from "react";
 import { motion, type HTMLMotionProps } from "motion/react";
 import { Loader2 } from "lucide-react";
 
-export function cn(...c: (string | false | null | undefined)[]) {
-  return c.filter(Boolean).join(" ");
-}
+import { cn } from "@/lib/cn";
+export { cn };
 
 type Variant = "primary" | "brass" | "ghost" | "outline" | "danger";
 const variants: Record<Variant, string> = {

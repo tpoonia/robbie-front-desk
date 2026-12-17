@@ -38,7 +38,7 @@ export function RentalActions({ r }: { r: RentalView }) {
           Mark returned
         </Button>
       )}
-      {r.fee.due > 0 && <ChargeButton id={r.id} amount={r.fee.due} last4={r.cardLast4} name={r.customerName} size="md" />}
+      {r.fee.due > 0 && <ChargeButton id={r.id} amount={r.fee.due} last4={r.cardLast4} name={r.customerName} size="md" full />}
       {r.status === "returned" && r.fee.due === 0 && <p className="text-sm text-good">All done. Nothing owed.</p>}
       {r.status === "out" && !r.consent && <p className="text-sm text-warn">No consent on file, so no reminders will be sent.</p>}
     </Card>

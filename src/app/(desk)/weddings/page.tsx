@@ -20,7 +20,7 @@ export default async function WeddingsPage() {
         <h1 className="font-display text-3xl sm:text-4xl">Wedding parties</h1>
         <p className="mt-1 text-muted">Every groomsman in one place: measured, paid, picked up, returned.</p>
       </FadeIn>
-      <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
+      <div className="grid gap-6 lg:grid-cols-[1fr_22rem] [&>*]:min-w-0">
         {weddings.length ? (
           <Stagger className="space-y-3">
             {weddings.map((w) => {
