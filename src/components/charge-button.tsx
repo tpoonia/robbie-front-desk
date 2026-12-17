@@ -1,0 +1,29 @@
+"use client";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { CreditCard } from "lucide-react";
+import { Button } from "./ui";
+import { useToast } from "./toast";
+import { money } from "@/lib/format";
+
+export function ChargeButton({ id, amount, last4, name, size = "sm" }: { id: string; amount: number; last4: string; name: string; size?: "sm" | "md" }) {
+  const [busy, setBusy] = useState(false);
+  const router = useRouter();
+  const toast = useToast();
+  if (amount <= 0) return null;
+  async function charge() {
+    if (!confirm(`Charge ${money(amount)} late fee to ${name}'s card ending ${last4}?`)) return;
+    setBusy(true);
+    const res = await fetch(`/api/rentals/${id}/charge`, { method: "POST" });
+    const json = await res.json();
+    setBusy(false);
+    if (!res.ok) return toast({ kind: "error", title: "Charge failed", body: json.error });
+    toast({ kind: "success", title: `Charged ${money(json.charged)}`, body: `Card ending ${last4}. Receipt sent by Square.` });
+    router.refresh();
+  }
+  return (
+    <Button variant="danger" size={size} loading={busy} onClick={charge} icon={<CreditCard className="size-4" aria-hidden />} className="relative z-10 shrink-0">
+      <span className="hidden sm:inline">Charge</span> {money(amount)}
+    </Button>
+  );
+}
