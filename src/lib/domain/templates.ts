@@ -1,6 +1,6 @@
 import type { MessageKey, Rental } from "./types";
 import type { Shop } from "./shop";
-import { formatDate, lateFee } from "./rules";
+import { feeRate, formatDate, lateFee } from "./rules";
 
 const first = (n: string) => n.trim().split(/\s+/)[0] || n;
 
@@ -12,7 +12,8 @@ export function template(
   const { shop } = ctx;
   const name = first(r.customerName);
   const due = formatDate(r.dueDate);
-  const fee = `$${shop.lateFeePerDay}`;
+  const rate = feeRate(r);
+  const fee = `$${rate}`;
   const sign = `— ${shop.name}`;
   switch (key) {
     case "ready":
@@ -21,9 +22,11 @@ export function template(
         emailSubject: "Your rental is ready for pickup",
         emailBody: `Hi ${name},\n\nYour rental (${r.items}) is ready for pickup.\n\n${shop.address}\nHours: ${shop.hours}\n\nSee you soon,\n${shop.name}`,
       };
+    case "d4":
+    case "d3":
     case "d2":
     case "d1": {
-      const when = key === "d2" ? "in 2 days" : "tomorrow";
+      const when = key === "d1" ? "tomorrow" : `in ${key.slice(1)} days`;
       return {
         sms: `Hi ${name}, a reminder that your ${shop.name} rental is due back ${when} (${due}). Late returns are ${fee}/day. Reply with any questions. ${sign}`,
         emailSubject: `Your rental is due back ${when} (${due})`,
@@ -37,7 +40,7 @@ export function template(
         emailBody: `Hi ${name},\n\nYour rental (${r.items}) is due back today, ${due}.\nAfter today a late fee of ${fee} per day applies.\n\n${shop.address}\nHours: ${shop.hours}\n\nThank you,\n${shop.name}`,
       };
     case "overdue": {
-      const f = lateFee(r.dueDate, ctx.today);
+      const f = lateFee(r.dueDate, ctx.today, { perDay: rate });
       return {
         sms: `Hi ${name}, your ${shop.name} rental was due ${due} and is ${f.daysLate} day${f.daysLate === 1 ? "" : "s"} late. Late fee so far: $${f.amount} (${fee}/day). Please return it as soon as you can. ${sign}`,
         emailSubject: `Your rental is ${f.daysLate} day${f.daysLate === 1 ? "" : "s"} overdue`,
@@ -49,7 +52,7 @@ export function template(
         sms: "",
         emailSubject: "",
         emailBody: "",
-        voice: `Hello ${name}, this is an automated reminder from Robbie and Company. Your rental is due back today. We are at 149 West 36th Street, and we're open until closing today. After today, a late fee of ${shop.lateFeePerDay} dollars per day applies. If you have questions, call us at 2 1 2, 9 0 4, 1 3 8 4. Thank you.`,
+        voice: `Hello ${name}, this is a reminder from Robbie and Company. Your rental is due back tomorrow, ${formatDate(r.dueDate).replace(",", "")}, at 149 West 36th Street. After that, a late fee of ${rate} dollars per day applies.`,
       };
     case "thanks":
       return {

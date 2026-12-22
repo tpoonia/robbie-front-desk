@@ -20,7 +20,17 @@ export function serviceModes() {
   };
 }
 
-/** Demo clock is allowed whenever texts are simulated, or explicitly enabled. */
-export const demoClockEnabled = () => config.sms === "demo" || env("ENABLE_DEMO_CLOCK") === "true";
+/**
+ * Demo tools (date changer, run-now buttons, customer phone, Reset): on a Mac while texts are
+ * pretend; off once the app is online. ENABLE_DEMO_CLOCK=true turns them on (e.g. a hosted pitch),
+ * ENABLE_DEMO_CLOCK=false turns them off.
+ */
+export function demoToolsOn(sms: Mode): boolean {
+  const flag = env("ENABLE_DEMO_CLOCK");
+  if (flag === "true") return true;
+  if (flag === "false") return false;
+  return sms === "demo" && process.env.NODE_ENV !== "production";
+}
+export const demoClockEnabled = () => demoToolsOn(config.sms);
 
 export { env };

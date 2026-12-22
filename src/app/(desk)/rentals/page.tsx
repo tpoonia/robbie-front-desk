@@ -4,7 +4,7 @@ import { rentalView } from "@/lib/server/views";
 import { RentalList } from "@/components/rental-list";
 import { ButtonLink } from "@/components/ui";
 import { FadeIn } from "@/components/motion";
-import { Plus } from "lucide-react";
+import { Boxes, Plus } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Rentals" };
@@ -20,7 +20,10 @@ export default async function RentalsPage({ searchParams }: { searchParams: Prom
           <h1 className="font-display text-3xl sm:text-4xl">Rentals</h1>
           <p className="mt-1 text-muted">{rentals.length} rentals on file</p>
         </div>
-        <ButtonLink href="/rentals/new" icon={<Plus className="size-4" aria-hidden />} className="hidden sm:inline-flex">New rental</ButtonLink>
+        <div className="flex gap-2">
+          <ButtonLink href="/inventory" variant="outline" icon={<Boxes className="size-4" aria-hidden />}>Inventory</ButtonLink>
+          <ButtonLink href="/rentals/new" icon={<Plus className="size-4" aria-hidden />} className="hidden sm:inline-flex">New rental</ButtonLink>
+        </div>
       </FadeIn>
       <RentalList rentals={rentals} initialFilter={f} />
     </div>

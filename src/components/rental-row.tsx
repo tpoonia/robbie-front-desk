@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import type { RentalView } from "@/lib/server/views";
 import { StatusBadge } from "./status";
+import { CallBadge } from "./call-badge";
 import { fmtDate, initials, money, relDays } from "@/lib/format";
 
 export function RentalRow({ r, extra }: { r: RentalView; extra?: React.ReactNode }) {
@@ -21,6 +22,7 @@ export function RentalRow({ r, extra }: { r: RentalView; extra?: React.ReactNode
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="truncate font-semibold">{r.customerName}</span>
             <StatusBadge status={r.display} />
+            {r.status === "out" && r.callOutcome && r.callOutcome !== "ringing" && <CallBadge outcome={r.callOutcome} className="hidden sm:inline-flex" />}
           </span>
           <span className="mt-0.5 block truncate text-sm text-muted">{sub}</span>
           <span className="block truncate text-sm text-ink-soft/80">{r.items}</span>

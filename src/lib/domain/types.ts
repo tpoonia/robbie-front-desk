@@ -1,13 +1,24 @@
 export type RentalStatus = "reserved" | "ready" | "out" | "returned";
 export type DisplayStatus = "reserved" | "ready" | "out" | "due-today" | "overdue" | "returned";
-export type MessageKey = "ready" | "d2" | "d1" | "d0" | "overdue" | "call" | "thanks";
+export type MessageKey = "ready" | "d4" | "d3" | "d2" | "d1" | "d0" | "overdue" | "call" | "thanks";
+export type Fit = "men" | "women";
+export type CallOutcome = "ringing" | "confirmed" | "transferred" | "voicemail" | "no-answer";
 
 export interface Measurements {
+  fit?: Fit;
+  // men
   chest?: string;
+  neck?: string;
+  jacketSize?: string;
+  // women
+  bust?: string;
+  dressSize?: string;
+  // both
   waist?: string;
+  hips?: string;
   inseam?: string;
   sleeve?: string;
-  neck?: string;
+  shoulder?: string;
   shoe?: string;
   height?: string;
   weight?: string;
@@ -24,6 +35,8 @@ export interface Rental {
   pickupDate: string; // YYYY-MM-DD
   dueDate: string; // YYYY-MM-DD
   status: RentalStatus;
+  /** Date it came back (YYYY-MM-DD). The late fee stops counting here. */
+  returnedDate?: string;
   consent: boolean;
   weddingId?: string;
   measureToken?: string;
@@ -35,6 +48,26 @@ export interface Rental {
   /** keys like "d2", "call", "overdue:2026-12-23" */
   remindersSent: string[];
   lateFeeCharged: number;
+  /** Rental price, deposit and what has been paid so far (USD). */
+  /** Catalog style (see domain/catalog.ts); drives stock. */
+  styleId?: string;
+  /** Every card charge, by Square payment id. Totals are kept in step and never double-count an id. */
+  payments?: PaymentRecord[];
+  /** Refunded back to the card: rental charges and late fees. Refunds never reopen a balance. */
+  refundedAmount?: number;
+  /** Failed charge attempts; part of the Square idempotency key so a retry after a decline is a new attempt. */
+  chargeAttempts?: number;
+  lateFeeRefunded?: number;
+  /** When the customer agreed the card may be charged for this rental and its late fees. */
+  cardAuthorizedAt?: string;
+  packageId?: string;
+  price?: number;
+  deposit?: number;
+  paidAmount?: number;
+  /** Late fee for this rental; falls back to the shop rate. */
+  lateFeePerDay?: number;
+  /** What happened on the reminder call the day before. */
+  callOutcome?: CallOutcome;
   createdAt: string;
 }
 
@@ -71,4 +104,24 @@ export interface Message {
 
 export interface Settings {
   demoToday?: string; // YYYY-MM-DD; overrides the real date in demo
+  /** Units on hand per catalog style id. Missing ids use the placeholder count. */
+  stock?: Record<string, number>;
+  /** Day (YYYY-MM-DD, New York) each automatic job last ran on this computer. */
+  scheduler?: { reminders?: string; calls?: string };
+}
+
+export type PaymentKind = "deposit" | "balance" | "late";
+export interface RefundRecord {
+  id: string; // Square refund id
+  amount: number;
+  reason: string;
+  status: string; // Square: PENDING, COMPLETED, ... ("DEMO" in demo)
+  at: string;
+}
+export interface PaymentRecord {
+  id: string; // Square payment id
+  kind: PaymentKind;
+  amount: number;
+  at: string;
+  refunds?: RefundRecord[];
 }

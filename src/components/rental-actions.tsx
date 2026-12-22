@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { PackageCheck, ShoppingBag, Undo2 } from "lucide-react";
+import { PackageCheck, RotateCcw, ShoppingBag, Undo2 } from "lucide-react";
 import type { RentalView } from "@/lib/server/views";
 import { Button, Card } from "./ui";
 import { ChargeButton } from "./charge-button";
@@ -11,7 +11,7 @@ export function RentalActions({ r }: { r: RentalView }) {
   const router = useRouter();
   const toast = useToast();
   const [busy, setBusy] = useState<string | null>(null);
-  async function act(action: "ready" | "pickup" | "return", msg: string) {
+  async function act(action: "ready" | "pickup" | "return" | "undo-return", msg: string) {
     setBusy(action);
     const res = await fetch(`/api/rentals/${r.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action }) });
     const json = await res.json();
@@ -40,6 +40,11 @@ export function RentalActions({ r }: { r: RentalView }) {
       )}
       {r.fee.due > 0 && <ChargeButton id={r.id} amount={r.fee.due} last4={r.cardLast4} name={r.customerName} size="md" full />}
       {r.status === "returned" && r.fee.due === 0 && <p className="text-sm text-good">All done. Nothing owed.</p>}
+      {r.status === "returned" && (
+        <Button className="w-full" variant="ghost" size="sm" loading={busy === "undo-return"} onClick={() => confirm("Undo the return? The rental goes back to “out” and reminders resume.") && act("undo-return", "Return undone. Reminders resume.")} icon={<RotateCcw className="size-4" aria-hidden />}>
+          Marked by mistake? Undo return
+        </Button>
+      )}
       {r.status === "out" && !r.consent && <p className="text-sm text-warn">No consent on file, so no reminders will be sent.</p>}
     </Card>
   );

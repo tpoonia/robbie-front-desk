@@ -4,8 +4,9 @@ import { env } from "./config";
 
 /**
  * Monday.com adapter. Each rental is one item on the Rentals board.
- * Staff-readable columns are kept in sync; the "Data" long-text column
- * holds the full record so nothing is lost between columns.
+ * Staff-readable columns are kept in sync; the "Data" text column holds the
+ * full record (text columns have no 2,000-character cap, unlike long text).
+ * Reads are cached so a free account stays well inside its daily API call limit.
  * Run `npm run setup:monday` to create the board with these columns.
  */
 export const MONDAY_COLUMNS = {
@@ -18,15 +19,15 @@ export const MONDAY_COLUMNS = {
   card: { title: "Card last 4", type: "text" },
   fee: { title: "Late fee charged", type: "numbers" },
   sent: { title: "Reminders sent", type: "text" },
-  data: { title: "Data", type: "long_text" },
+  data: { title: "Data", type: "text" },
 } as const;
 
 type Key = keyof typeof MONDAY_COLUMNS;
 
 export async function mondayQuery<T = unknown>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
-  const res = await fetch("https://api.monday.com/v2", {
+  const res = await fetch(process.env.MONDAY_API_URL || "https://api.monday.com/v2", {
     method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: env("MONDAY_API_TOKEN"), "API-Version": "2024-10" },
+    headers: { "Content-Type": "application/json", Authorization: env("MONDAY_API_TOKEN"), "API-Version": process.env.MONDAY_API_VERSION || "2026-10" },
     body: JSON.stringify({ query, variables }),
     cache: "no-store",
   });
@@ -58,9 +59,10 @@ async function columns(board: string): Promise<Record<Key, string>> {
 const statusLabel = { reserved: "Reserved", ready: "Ready", out: "Out", returned: "Returned" } as const;
 
 function values(r: Rental, c: Record<Key, string>) {
-  return {
-    [c.phone]: { phone: r.phone, countryShortName: "US" },
-    [c.email]: { email: r.email, text: r.email },
+  const v: Record<string, unknown> = {
+    // Phone column needs a country; US numbers get one, others live in Data only.
+    ...(r.phone.startsWith("+1") ? { [c.phone]: { phone: r.phone, countryShortName: "US" } } : {}),
+    ...(r.email ? { [c.email]: { email: r.email, text: r.email } } : {}),
     [c.items]: { text: r.items },
     [c.pickup]: { date: r.pickupDate },
     [c.due]: { date: r.dueDate },
@@ -68,8 +70,9 @@ function values(r: Rental, c: Record<Key, string>) {
     [c.card]: r.cardLast4,
     [c.fee]: String(r.lateFeeCharged),
     [c.sent]: r.remindersSent.join(", "),
-    [c.data]: { text: JSON.stringify(r) },
+    [c.data]: JSON.stringify({ ...r, id: undefined }),
   };
+  return v;
 }
 
 interface Item {
@@ -88,12 +91,29 @@ function toRental(item: Item, c: Record<Key, string>): Rental | undefined {
   }
 }
 
+// --- read cache: the app is the only writer, so writes update it directly ---
+const TTL = Number(process.env.MONDAY_CACHE_SECONDS || 120) * 1000;
+let cache: { at: number; rentals: Rental[] } | null = null;
+const fresh = () => cache && Date.now() - cache.at < TTL;
+function put(r: Rental) {
+  if (!cache) return;
+  const i = cache.rentals.findIndex((x) => x.id === r.id);
+  if (i >= 0) cache.rentals[i] = r;
+  else cache.rentals.push(r);
+}
+/** For tests and the "refresh from Monday.com" action. */
+export function clearMondayCache() {
+  cache = null;
+  columnIds = null;
+}
+
 export function mondayRentals(local: Store): Pick<Store, "listRentals" | "getRental" | "findRentalByPhone" | "findRentalByToken" | "createRental" | "updateRental"> {
   const board = env("MONDAY_RENTALS_BOARD_ID");
   const groupId = env("MONDAY_GROUP_ID") || undefined;
   void local;
 
   async function all(): Promise<Rental[]> {
+    if (fresh()) return [...cache!.rentals].sort((a, b) => a.dueDate.localeCompare(b.dueDate));
     const c = await columns(board);
     const out: Rental[] = [];
     let cursor: string | null = null;
@@ -109,15 +129,19 @@ export function mondayRentals(local: Store): Pick<Store, "listRentals" | "getRen
       }
       cursor = page.cursor;
     } while (cursor);
-    return out.sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+    cache = { at: Date.now(), rentals: out };
+    return [...out].sort((a, b) => a.dueDate.localeCompare(b.dueDate));
   }
 
   return {
     listRentals: all,
-    async getRental(id) {
+    async getRental(id, opts) {
+      if (!opts?.fresh && fresh()) return cache!.rentals.find((r) => r.id === id);
       const c = await columns(board);
       const d = await mondayQuery<{ items: Item[] }>(`query ($i: [ID!]) { items(ids: $i) { id name column_values(ids: ["${c.data}"]) { id text } } }`, { i: [id] });
-      return d.items[0] ? toRental(d.items[0], c) : undefined;
+      const r = d.items[0] ? toRental(d.items[0], c) : undefined;
+      if (r) put(r);
+      return r;
     },
     async findRentalByPhone(phone) {
       const digits = phone.replace(/\D/g, "").slice(-10);
@@ -134,23 +158,22 @@ export function mondayRentals(local: Store): Pick<Store, "listRentals" | "getRen
         `mutation ($b: ID!, $g: String, $n: String!, $v: JSON!) { create_item(board_id: $b, group_id: $g, item_name: $n, column_values: $v, create_labels_if_missing: true) { id } }`,
         { b: board, g: groupId, n: input.customerName, v: JSON.stringify(values(draft, c)) },
       );
+      // The item id lives on the item itself, so one call is enough.
       const rental = { ...draft, id: d.create_item.id };
-      await mondayQuery(`mutation ($b: ID!, $i: ID!, $v: JSON!) { change_multiple_column_values(board_id: $b, item_id: $i, column_values: $v) { id } }`, {
-        b: board,
-        i: rental.id,
-        v: JSON.stringify({ [c.data]: { text: JSON.stringify(rental) } }),
-      });
+      put(rental);
       return rental;
     },
     async updateRental(id, patch) {
       const c = await columns(board);
-      const current = await this.getRental(id);
+      // Read the item itself, not the cache: another server may have changed it since we cached it.
+      const current = await this.getRental(id, { fresh: true });
       if (!current) throw new Error("Rental not found");
       const next = { ...current, ...patch, id };
       await mondayQuery(
         `mutation ($b: ID!, $i: ID!, $v: JSON!) { change_multiple_column_values(board_id: $b, item_id: $i, column_values: $v, create_labels_if_missing: true) { id } }`,
         { b: board, i: id, v: JSON.stringify(values(next, c)) },
       );
+      put(next);
       return next;
     },
   };

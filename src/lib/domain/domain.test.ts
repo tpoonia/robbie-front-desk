@@ -60,7 +60,7 @@ describe("reminderToSend", () => {
     expect(reminderToSend(base, "2026-12-20")).toBe("d2");
     expect(reminderToSend(base, "2026-12-21")).toBe("d1");
     expect(reminderToSend(base, "2026-12-22")).toBe("d0");
-    expect(reminderToSend(base, "2026-12-19")).toBeNull();
+    expect(reminderToSend(base, "2026-12-17")).toBeNull(); // 5 days out: nothing yet
   });
   it("never sends the same reminder twice", () => {
     expect(reminderToSend({ ...base, remindersSent: ["d2"] }, "2026-12-20")).toBeNull();
@@ -78,12 +78,12 @@ describe("reminderToSend", () => {
 });
 
 describe("shouldCall", () => {
-  it("calls once on the due day while still out", () => {
-    expect(shouldCall(base, "2026-12-22")).toBe(true);
-    expect(shouldCall({ ...base, remindersSent: ["call"] }, "2026-12-22")).toBe(false);
-    expect(shouldCall({ ...base, status: "returned" }, "2026-12-22")).toBe(false);
-    expect(shouldCall(base, "2026-12-21")).toBe(false);
-    expect(shouldCall({ ...base, consent: false }, "2026-12-22")).toBe(false);
+  it("calls once, the day before it's due, while still out", () => {
+    expect(shouldCall(base, "2026-12-21")).toBe(true);
+    expect(shouldCall({ ...base, remindersSent: ["call"] }, "2026-12-21")).toBe(false);
+    expect(shouldCall({ ...base, status: "returned" }, "2026-12-21")).toBe(false);
+    expect(shouldCall(base, "2026-12-22")).toBe(false);
+    expect(shouldCall({ ...base, consent: false }, "2026-12-21")).toBe(false);
   });
 });
 
@@ -93,8 +93,9 @@ describe("templates", () => {
     expect(t.sms).toContain("today");
     expect(t.sms).toContain("$40");
     expect(t.voice).toBeUndefined();
-    const c = template("call", base, { today: "2026-12-22", shop: SHOP });
+    const c = template("call", base, { today: "2026-12-21", shop: SHOP });
     expect(c.voice).toContain("James");
+    expect(c.voice).toContain("tomorrow");
   });
 });
 

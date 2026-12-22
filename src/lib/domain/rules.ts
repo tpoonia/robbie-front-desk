@@ -42,12 +42,17 @@ export function displayStatus(r: Rental, today: string): DisplayStatus {
   return "out";
 }
 
+/** Days before the due date that get a text and email (0 = the due date). */
+export const REMINDER_DAYS = [4, 3, 2, 1, 0] as const;
+export type ReminderKey = "d4" | "d3" | "d2" | "d1" | "d0" | "overdue";
+
 /** The reminder the 10am job should send today, or null. */
-export function reminderToSend(r: Rental, today: string): "d2" | "d1" | "d0" | "overdue" | null {
+export function reminderToSend(r: Rental, today: string): ReminderKey | null {
   if (r.status !== "out" || !r.consent) return null;
   const d = daysUntil(r.dueDate, today);
-  const key = d === 2 ? "d2" : d === 1 ? "d1" : d === 0 ? "d0" : d < 0 ? "overdue" : null;
+  const key: ReminderKey | null = d < 0 ? "overdue" : (REMINDER_DAYS as readonly number[]).includes(d) ? (`d${d}` as ReminderKey) : null;
   if (!key) return null;
+  if (key === "overdue" && !overdueNoticeDays().includes(-d)) return null;
   const sentKey = key === "overdue" ? `overdue:${today}` : key;
   return r.remindersSent.includes(sentKey) ? null : key;
 }
@@ -56,14 +61,41 @@ export function sentKeyFor(key: string, today: string): string {
   return key === "overdue" ? `overdue:${today}` : key;
 }
 
-/** Whether the 3pm job should call this renter today. */
+/** Whether the 3pm job should call this renter today: once, the day before it's due. */
 export function shouldCall(r: Rental, today: string): boolean {
-  return r.status === "out" && r.consent && daysUntil(r.dueDate, today) === 0 && !r.remindersSent.includes("call");
+  return r.status === "out" && r.consent && daysUntil(r.dueDate, today) === 1 && !r.remindersSent.includes("call");
 }
 
-/** What can still be charged: fee so far minus what was already charged. */
+/** Overdue notices go out on these days late, then stop once the fee is capped. */
+export function overdueNoticeDays(capDays = SHOP.lateFeeCapDays): number[] {
+  return [...new Set([1, 2, 3, 5, 7, capDays])].filter((n) => n <= capDays).sort((a, b) => a - b);
+}
+
+/** What can still be charged: fee so far minus what was already charged. Stops counting on the return date. */
 export function outstandingFee(r: Rental, today: string): { daysLate: number; amount: number; due: number } {
-  const end = r.status === "returned" ? today : today;
-  const f = lateFee(r.dueDate, end);
+  // Nothing accrues until the customer has the clothes: a booking never picked up owes no late fee.
+  if (r.status !== "out" && r.status !== "returned") return { daysLate: 0, amount: 0, due: 0 };
+  // Returns logged before return dates were recorded count as on time.
+  const end = r.status === "returned" ? (r.returnedDate ?? r.dueDate) : today;
+  const f = lateFee(r.dueDate, end, { perDay: feeRate(r) });
   return { ...f, due: Math.max(0, f.amount - r.lateFeeCharged) };
+}
+
+/** "+12125550142" for US numbers; international numbers must start with "+". Null if it can't be a phone number. */
+export function normalizePhone(input: string): string | null {
+  const raw = input.trim();
+  const digits = raw.replace(/\D/g, "");
+  if (raw.startsWith("+") && !raw.startsWith("+1")) return digits.length >= 8 && digits.length <= 15 ? `+${digits}` : null;
+  if (digits.length === 10) return `+1${digits}`;
+  if (digits.length === 11 && digits.startsWith("1")) return `+${digits}`;
+  return null;
+}
+
+export const feeRate = (r: Pick<Rental, "lateFeePerDay">) => r.lateFeePerDay ?? SHOP.lateFeePerDay;
+
+/** Price, what's been paid, what's left, and whether the deposit is still owed. */
+export function paymentSummary(r: Pick<Rental, "price" | "deposit" | "paidAmount">) {
+  const price = r.price ?? 0;
+  const paid = r.paidAmount ?? 0;
+  return { price, paid, balance: Math.max(0, price - paid), depositDue: Math.max(0, Math.min(r.deposit ?? 0, price) - paid) };
 }

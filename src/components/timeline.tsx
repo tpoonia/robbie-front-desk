@@ -7,7 +7,7 @@ import { EmptyState, cn } from "./ui";
 
 const icon = { sms: MessageSquare, email: Mail, call: Phone, note: NotebookPen };
 const label = (m: Message) =>
-  m.channel === "note" ? "Note" : m.channel === "call" ? "Automated call" : m.channel === "email" ? `Email · ${m.subject}` : m.direction === "in" ? "Customer texted" : m.key === "ai-reply" ? "AI replied" : m.key === "staff-reply" ? "Staff replied" : "Text sent";
+  m.channel === "note" ? (m.body.startsWith("Reminder call") ? "Call result" : m.body.startsWith("Charged") ? "Payment" : m.body.startsWith("Measurements") ? "Measurements" : "Note") : m.channel === "call" ? "Reminder call (day before)" : m.channel === "email" ? `Email · ${m.subject}` : m.direction === "in" ? "Customer texted" : m.key === "ai-reply" ? "AI replied" : m.key === "staff-reply" ? "Staff replied" : "Text sent";
 
 export function Timeline({ messages }: { messages: Message[] }) {
   if (!messages.length) return <EmptyState icon={<MessageSquare className="size-5" />} title="No activity yet" body="Texts, emails, calls and charges will appear here." />;

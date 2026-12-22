@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { CheckCheck, Inbox, Send, Sparkles } from "lucide-react";
+import { AlertTriangle, ArrowRight, CheckCheck, Inbox, Send, Sparkles } from "lucide-react";
 import type { Message } from "@/lib/domain/types";
 import { fmtTime } from "@/lib/format";
 import { Button, Card, EmptyState, SectionTitle, cn, inputClass } from "./ui";
@@ -17,7 +17,7 @@ export function InboxList({ items, replies }: { items: Item[]; replies: Record<s
   return (
     <div className="space-y-8">
       <section aria-labelledby="h-flag">
-        <SectionTitle count={flagged.length}><span id="h-flag">Needs a reply</span></SectionTitle>
+        <SectionTitle count={flagged.length}><span id="h-flag">Needs you</span></SectionTitle>
         <ul className="space-y-3">
           <AnimatePresence initial={false}>
             {flagged.map((m) => (
@@ -37,9 +37,9 @@ export function InboxList({ items, replies }: { items: Item[]; replies: Record<s
               <li key={m.id}>
                 <Card className="p-4">
                   <Head m={m} />
-                  <p className="mt-1.5 text-[15px]">&ldquo;{m.body}&rdquo;</p>
+                  <p className="mt-1.5 text-[15px]">{m.channel === "note" ? m.body : <>&ldquo;{m.body}&rdquo;</>}</p>
                   {replies[m.id] && <p className="mt-2 rounded-xl bg-paper px-3 py-2 text-sm text-ink-soft">↳ {replies[m.id]}</p>}
-                  {m.ai && <p className={cn("mt-2 inline-flex items-center gap-1.5 text-xs font-medium", m.ai.kind === "auto" ? "text-good" : "text-muted")}><Sparkles className="size-3.5" aria-hidden /> {m.ai.kind === "auto" ? `Answered by AI · ${m.ai.reason}` : "Handled by staff"}</p>}
+                  {m.ai && m.channel !== "note" && <p className={cn("mt-2 inline-flex items-center gap-1.5 text-xs font-medium", m.ai.kind === "auto" ? "text-good" : "text-muted")}><Sparkles className="size-3.5" aria-hidden /> {m.ai.kind === "auto" ? `Answered by AI · ${m.ai.reason}` : "Handled by staff"}</p>}
                 </Card>
               </li>
             ))}
@@ -74,6 +74,25 @@ function FlaggedCard({ m }: { m: Item }) {
     if (!res.ok) return toast({ kind: "error", title: "Couldn't send", body: json.error });
     toast({ kind: "success", title: action === "send" ? "Reply sent" : "Marked as handled" });
     router.refresh();
+  }
+  if (m.channel === "note") {
+    // A staff alert (a payment that didn't go through), not a customer message: no reply box.
+    return (
+      <Card className="overflow-hidden border-bad/30">
+        <div className="flex gap-3 p-4 sm:p-5">
+          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-bad/10 text-bad"><AlertTriangle className="size-4" aria-hidden /></span>
+          <div className="min-w-0 flex-1">
+            <Head m={m} />
+            <p className="mt-1 text-xs font-semibold uppercase tracking-[0.08em] text-bad">{m.ai?.reason ?? "Needs attention"}</p>
+            <p className="mt-1.5 text-[15px] leading-relaxed">{m.body}</p>
+            <div className="mt-3 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button variant="ghost" loading={busy === "dismiss"} onClick={() => go("dismiss")}>Mark handled</Button>
+              {m.rentalId && <Link href={`/rentals/${m.rentalId}`} className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-ink px-4 text-sm font-semibold text-white transition hover:bg-ink-soft">Open rental <ArrowRight className="size-4" aria-hidden /></Link>}
+            </div>
+          </div>
+        </div>
+      </Card>
+    );
   }
   return (
     <Card className="overflow-hidden">

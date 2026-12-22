@@ -2,9 +2,10 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { motion } from "motion/react";
-import { CalendarDays, Gem, Inbox, LayoutGrid, LogOut, Plus, Shirt } from "lucide-react";
+import { Boxes, CalendarDays, Gem, Inbox, LayoutGrid, LogOut, Plus, Shirt } from "lucide-react";
 import { cn } from "./ui";
 import { DemoBar } from "./demo-bar";
+import { GarmentArt } from "./art/garments";
 import { fmtDate } from "@/lib/format";
 
 const NAV = [
@@ -13,6 +14,7 @@ const NAV = [
   { href: "/rentals/new", label: "New rental", icon: Plus },
   { href: "/inbox", label: "Inbox", icon: Inbox },
   { href: "/weddings", label: "Weddings", icon: Gem },
+  { href: "/inventory", label: "Inventory", icon: Boxes, desktopOnly: true },
 ];
 
 const isActive = (path: string, href: string) => (href === "/" ? path === "/" : href === "/rentals" ? path === "/rentals" || (path.startsWith("/rentals/") && path !== "/rentals/new") : path.startsWith(href));
@@ -55,6 +57,10 @@ export function Shell({ today, demoClock, modes, flagged, demoData, children }: 
             );
           })}
         </nav>
+        <div className="pointer-events-none flex justify-center gap-5 px-6 pb-4 text-brass/35" aria-hidden>
+          <GarmentArt kind="jacket" className="h-28" delay={0.4} />
+          <GarmentArt kind="trousers" className="h-32" delay={0.8} />
+        </div>
         <div className="space-y-3 border-t border-white/10 p-4">
           <div className="flex items-center gap-2 text-sm text-white/70">
             <CalendarDays className="size-4" aria-hidden />
@@ -85,7 +91,7 @@ export function Shell({ today, demoClock, modes, flagged, demoData, children }: 
       {/* Mobile bottom navigation */}
       <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
         <ul className="mx-auto grid max-w-lg grid-cols-5">
-          {NAV.map(({ href, label, icon: Icon }) => {
+          {NAV.filter((n) => !n.desktopOnly).map(({ href, label, icon: Icon }) => {
             const active = isActive(path, href);
             const isNew = href === "/rentals/new";
             return (

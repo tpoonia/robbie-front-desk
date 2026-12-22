@@ -3,6 +3,8 @@ import type { Message } from "@/lib/domain/types";
 import { config, env } from "./config";
 import { getStore } from "./store";
 import { mondayNote } from "./monday";
+import { stamp } from "./clock";
+import { esc as xmlEsc } from "./voice";
 
 const twilioAuth = () => "Basic " + Buffer.from(`${env("TWILIO_ACCOUNT_SID")}:${env("TWILIO_AUTH_TOKEN")}`).toString("base64");
 
@@ -18,39 +20,54 @@ async function twilio(path: string, form: Record<string, string>) {
   return json;
 }
 
-const esc = (s: string) => s.replace(/[<>&"']/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;", "'": "&apos;" })[c]!);
 
-async function log(m: Omit<Message, "id" | "at">) {
-  const msg = await getStore().addMessage(m);
-  if (m.rentalId && config.store === "live") {
-    const label = m.channel === "call" ? "Call" : m.channel === "email" ? "Email" : m.direction === "in" ? "Text received" : "Text sent";
+async function log(m: Omit<Message, "id" | "at"> & { at?: string }) {
+  let at = m.at;
+  if (!at) {
+    // Never stamp a new message before the latest one, so threads always read in order.
+    at = await stamp();
+    const last = (await getStore().listMessages(m.rentalId)).at(-1)?.at;
+    if (last && last >= at) at = new Date(Date.parse(last) + 1000).toISOString();
+  }
+  const msg = await getStore().addMessage({ ...m, at });
+  if (m.rentalId && config.store === "live" && m.channel !== "email" && process.env.MONDAY_POST_UPDATES !== "false") {
+    const label = m.channel === "call" ? "Call" : m.channel === "note" ? "Note" : m.direction === "in" ? "Text received" : "Text sent";
     void mondayNote(m.rentalId, `${label}${m.status === "failed" ? " (FAILED)" : ""}: ${m.subject ? m.subject + " — " : ""}${m.body}`);
   }
   return msg;
 }
 
-export async function sendSms(opts: { to: string; body: string; rentalId?: string; key?: string }) {
+export async function sendSms(opts: { to: string; body: string; rentalId?: string; key?: string; at?: string }) {
   try {
     if (config.sms === "live") await twilio("Messages.json", { To: opts.to, From: env("TWILIO_FROM"), Body: opts.body });
-    return await log({ rentalId: opts.rentalId, channel: "sms", direction: "out", to: opts.to, body: opts.body, key: opts.key, status: config.sms === "live" ? "sent" : "delivered" });
+    return await log({ rentalId: opts.rentalId, channel: "sms", direction: "out", to: opts.to, body: opts.body, key: opts.key, at: opts.at, status: config.sms === "live" ? "sent" : "delivered" });
   } catch (e) {
-    return await log({ rentalId: opts.rentalId, channel: "sms", direction: "out", to: opts.to, body: opts.body, key: opts.key, status: "failed", error: (e as Error).message });
+    return await log({ rentalId: opts.rentalId, channel: "sms", direction: "out", to: opts.to, body: opts.body, key: opts.key, at: opts.at, status: "failed", error: (e as Error).message });
   }
 }
 
-export async function placeCall(opts: { to: string; script: string; rentalId?: string }) {
+/**
+ * Reminder call. With a public URL, Twilio fetches the two-way menu from /api/voice/start
+ * (press 1 to confirm, 2 for the front desk) and tells us if nobody answered.
+ * Without one (e.g. on a laptop), it plays the reminder as a one-way message.
+ */
+export async function placeCall(opts: { to: string; script: string; rentalId?: string; at?: string }) {
   try {
     if (config.sms === "live") {
-      const twiml = `<Response><Say voice="Polly.Joanna">${esc(opts.script)}</Say><Pause length="1"/><Say voice="Polly.Joanna">${esc(opts.script)}</Say></Response>`;
-      await twilio("Calls.json", { To: opts.to, From: env("TWILIO_FROM"), Twiml: twiml });
+      const base = env("PUBLIC_URL").replace(/\/$/, "");
+      const q = `r=${encodeURIComponent(opts.rentalId ?? "")}`;
+      const form: Record<string, string> = base
+        ? { To: opts.to, From: env("TWILIO_FROM"), Url: `${base}/api/voice/start?${q}`, MachineDetection: "Enable", StatusCallback: `${base}/api/voice/status?${q}` }
+        : { To: opts.to, From: env("TWILIO_FROM"), Twiml: `<Response><Say voice="Polly.Joanna">${xmlEsc(opts.script)} If you have questions, call us at 2 1 2, 9 0 4, 1 3 8 4. Thank you.</Say></Response>` };
+      await twilio("Calls.json", form);
     }
-    return await log({ rentalId: opts.rentalId, channel: "call", direction: "out", to: opts.to, key: "call", body: opts.script, status: config.sms === "live" ? "sent" : "delivered" });
+    return await log({ rentalId: opts.rentalId, channel: "call", direction: "out", to: opts.to, key: "call", body: opts.script, at: opts.at, status: config.sms === "live" ? "sent" : "delivered" });
   } catch (e) {
-    return await log({ rentalId: opts.rentalId, channel: "call", direction: "out", to: opts.to, key: "call", body: opts.script, status: "failed", error: (e as Error).message });
+    return await log({ rentalId: opts.rentalId, channel: "call", direction: "out", to: opts.to, key: "call", body: opts.script, at: opts.at, status: "failed", error: (e as Error).message });
   }
 }
 
-export async function sendEmail(opts: { to: string; subject: string; body: string; rentalId?: string; key?: string }) {
+export async function sendEmail(opts: { to: string; subject: string; body: string; rentalId?: string; key?: string; at?: string }) {
   if (!opts.to) return null;
   try {
     if (config.email === "live") {
@@ -62,9 +79,9 @@ export async function sendEmail(opts: { to: string; subject: string; body: strin
       });
       if (!res.ok) throw new Error(`Email: ${((await res.json()) as { message?: string }).message ?? res.statusText}`);
     }
-    return await log({ rentalId: opts.rentalId, channel: "email", direction: "out", to: opts.to, subject: opts.subject, body: opts.body, key: opts.key, status: config.email === "live" ? "sent" : "delivered" });
+    return await log({ rentalId: opts.rentalId, channel: "email", direction: "out", to: opts.to, subject: opts.subject, body: opts.body, key: opts.key, at: opts.at, status: config.email === "live" ? "sent" : "delivered" });
   } catch (e) {
-    return await log({ rentalId: opts.rentalId, channel: "email", direction: "out", to: opts.to, subject: opts.subject, body: opts.body, key: opts.key, status: "failed", error: (e as Error).message });
+    return await log({ rentalId: opts.rentalId, channel: "email", direction: "out", to: opts.to, subject: opts.subject, body: opts.body, key: opts.key, at: opts.at, status: "failed", error: (e as Error).message });
   }
 }
 

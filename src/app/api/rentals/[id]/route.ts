@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { getStore } from "@/lib/services/store";
-import { markPickedUp, markReady, markReturned, today } from "@/lib/ops";
+import { markPickedUp, markReady, markReturned, saveMeasurements, today, undoReturn } from "@/lib/ops";
+import type { Measurements } from "@/lib/domain/types";
 import { rentalView } from "@/lib/server/views";
 import { handle } from "@/lib/server/http";
 
@@ -16,13 +17,18 @@ export async function GET(_: Request, { params }: Ctx) {
   });
 }
 
-const Action = z.object({ action: z.enum(["ready", "pickup", "return"]) });
+const Action = z.discriminatedUnion("action", [
+  z.object({ action: z.enum(["ready", "pickup", "return", "undo-return"]) }),
+  z.object({ action: z.literal("measurements"), measurements: z.record(z.string(), z.string().max(400)) }),
+]);
 
 export async function PATCH(req: Request, { params }: Ctx) {
   return handle(async () => {
     const { id } = await params;
-    const { action } = Action.parse(await req.json());
-    const r = action === "ready" ? await markReady(id) : action === "pickup" ? await markPickedUp(id) : await markReturned(id);
+    const body = Action.parse(await req.json());
+    if (body.action === "measurements") return { rental: rentalView(await saveMeasurements(id, body.measurements as Measurements), await today()) };
+    const action = body.action;
+    const r = action === "ready" ? await markReady(id) : action === "pickup" ? await markPickedUp(id) : action === "undo-return" ? await undoReturn(id) : await markReturned(id);
     return { rental: rentalView(r, await today()) };
   });
 }

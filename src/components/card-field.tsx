@@ -2,6 +2,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { CreditCard, Lock } from "lucide-react";
 import { cn, inputClass } from "./ui";
+import { brandOf, cvcLength, formatExpiry, maxLength, validateCard, type CardErrors, type CardInput } from "@/lib/domain/card";
 
 export interface CardResult { token: string; last4?: string; brand?: string }
 export interface CardHandle { tokenize(): Promise<CardResult> }
@@ -69,59 +70,62 @@ const SquareCard = forwardRef<CardHandle, { square: SquareConfig; error?: string
   );
 });
 
-function luhn(num: string) {
-  let sum = 0;
-  for (let i = 0; i < num.length; i++) {
-    let d = Number(num[num.length - 1 - i]);
-    if (i % 2) { d *= 2; if (d > 9) d -= 9; }
-    sum += d;
-  }
-  return num.length >= 13 && sum % 10 === 0;
-}
-const brandOf = (n: string) => (/^4/.test(n) ? "VISA" : /^(5[1-5]|2[2-7])/.test(n) ? "MASTERCARD" : /^3[47]/.test(n) ? "AMEX" : /^6/.test(n) ? "DISCOVER" : "CARD");
-
-/** Demo: looks like a card form, but only a fake token and last 4 digits leave the browser. */
+/** Demo: looks and checks like a real card form, but only a fake token and last 4 digits leave the browser. */
 const DemoCard = forwardRef<CardHandle, { error?: string }>(function DemoCard({ error }, ref) {
-  const [num, setNum] = useState("");
-  const [exp, setExp] = useState("");
-  const [cvc, setCvc] = useState("");
-  const [zip, setZip] = useState("");
-  const [err, setErr] = useState<string | undefined>();
-  const digits = num.replace(/\D/g, "");
+  const [c, setC] = useState<CardInput>({ number: "", exp: "", cvc: "", zip: "" });
+  const [errs, setErrs] = useState<CardErrors>({});
+  const digits = c.number.replace(/\D/g, "");
+  const brand = brandOf(digits);
+  const now = new Date();
+  const minExp = `${String(now.getMonth() + 1).padStart(2, "0")}/${String(now.getFullYear()).slice(2)}`;
+  const set = (k: keyof CardInput, v: string) => { setC((s) => ({ ...s, [k]: v })); setErrs(k === "number" ? {} : (e) => ({ ...e, [k]: undefined })); };
   useImperativeHandle(ref, () => ({
     async tokenize() {
-      if (!luhn(digits)) { setErr("Enter a valid card number (try 4111 1111 1111 1111)"); throw new Error("Check the card number"); }
-      if (!/^(0[1-9]|1[0-2])\/\d{2}$/.test(exp)) { setErr("Enter expiry as MM/YY"); throw new Error("Check the expiry date"); }
-      if (!/^\d{3,4}$/.test(cvc)) { setErr("Enter the 3 or 4 digit security code"); throw new Error("Check the security code"); }
-      setErr(undefined);
-      return { token: `demo-tok-${crypto.randomUUID()}`, last4: digits.slice(-4), brand: brandOf(digits) };
+      const v = validateCard(c, new Date());
+      setErrs(v.errors);
+      if (!v.ok) {
+        const first = (["number", "exp", "cvc", "zip"] as const).find((k) => v.errors[k])!;
+        document.getElementById(`cc-${first === "number" ? "num" : first === "cvc" ? "cvc" : first}`)?.focus();
+        throw new Error(v.errors[first]!);
+      }
+      return { token: `demo-tok-${crypto.randomUUID()}`, last4: digits.slice(-4), brand: v.brand };
     },
   }));
-  const shownErr = err ?? error;
+  const list = (["number", "exp", "cvc", "zip"] as const).map((k) => errs[k]).filter(Boolean) as string[];
+  const box = (k: keyof CardInput) => cn(inputClass, "tabular-nums", errs[k] && "border-bad");
   return (
     <div>
-      <div className={cn("grid grid-cols-2 gap-2 rounded-2xl border border-line bg-paper/60 p-2 sm:grid-cols-[1fr_6rem_5rem_6rem]", shownErr && "border-bad")}>
+      <div className={cn("grid grid-cols-2 gap-2 rounded-2xl border border-line bg-paper/60 p-2 sm:grid-cols-[1fr_6rem_5rem_6rem]", (list.length > 0 || !!error) && "border-bad")}>
         <div className="relative col-span-2 sm:col-span-1">
           <CreditCard className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
           <label htmlFor="cc-num" className="sr-only">Card number</label>
-          <input id="cc-num" inputMode="numeric" autoComplete="off" placeholder="Card number" value={num} onChange={(e) => setNum(e.target.value.replace(/[^\d ]/g, "").replace(/(\d{4})(?=\d)/g, "$1 ").replace(/\s+/g, " ").slice(0, 23))} className={cn(inputClass, "pl-9 tabular-nums")} aria-invalid={!!shownErr} />
+          <input id="cc-num" inputMode="numeric" autoComplete="cc-number" placeholder="Card number" value={c.number}
+            onChange={(e) => { const d = e.target.value.replace(/\D/g, ""); set("number", d.slice(0, maxLength(brandOf(d))).replace(/(\d{4})(?=\d)/g, "$1 ")); }}
+            className={cn(box("number"), "pl-9 pr-16")} aria-invalid={!!errs.number} aria-describedby="cc-errors" />
+          {digits.length >= 2 && brand !== "CARD" && <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-semibold tracking-wide text-muted">{brand}</span>}
         </div>
         <div>
-          <label htmlFor="cc-exp" className="sr-only">Expiry (MM/YY)</label>
-          <input id="cc-exp" inputMode="numeric" autoComplete="off" placeholder="MM/YY" value={exp} onChange={(e) => { const d = e.target.value.replace(/\D/g, "").slice(0, 4); setExp(d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d); }} className={cn(inputClass, "tabular-nums")} />
+          <label htmlFor="cc-exp" className="sr-only">Expiry, month and year, MM/YY, {minExp} or later</label>
+          <input id="cc-exp" inputMode="numeric" autoComplete="cc-exp" placeholder="MM/YY" maxLength={5} value={c.exp}
+            onChange={(e) => set("exp", formatExpiry(e.target.value, c.exp))} className={box("exp")} aria-invalid={!!errs.exp} aria-describedby="cc-errors" />
         </div>
         <div>
-          <label htmlFor="cc-cvc" className="sr-only">Security code</label>
-          <input id="cc-cvc" inputMode="numeric" autoComplete="off" placeholder="CVC" value={cvc} onChange={(e) => setCvc(e.target.value.replace(/\D/g, "").slice(0, 4))} className={cn(inputClass, "tabular-nums")} />
+          <label htmlFor="cc-cvc" className="sr-only">Security code, {cvcLength(brand)} digits</label>
+          <input id="cc-cvc" inputMode="numeric" autoComplete="cc-csc" placeholder={brand === "AMEX" ? "CVC (4)" : "CVC"} value={c.cvc}
+            onChange={(e) => set("cvc", e.target.value.replace(/\D/g, "").slice(0, cvcLength(brand)))} className={box("cvc")} aria-invalid={!!errs.cvc} aria-describedby="cc-errors" />
         </div>
         <div className="col-span-2 sm:col-span-1">
-          <label htmlFor="cc-zip" className="sr-only">ZIP code</label>
-          <input id="cc-zip" inputMode="numeric" autoComplete="off" placeholder="ZIP" value={zip} onChange={(e) => setZip(e.target.value.replace(/\D/g, "").slice(0, 5))} className={cn(inputClass, "tabular-nums")} />
+          <label htmlFor="cc-zip" className="sr-only">Billing ZIP code</label>
+          <input id="cc-zip" inputMode="numeric" autoComplete="postal-code" placeholder="ZIP" value={c.zip}
+            onChange={(e) => set("zip", e.target.value.replace(/\D/g, "").slice(0, 5))} className={box("zip")} aria-invalid={!!errs.zip} aria-describedby="cc-errors" />
         </div>
       </div>
-      {shownErr && <p className="mt-1.5 text-sm text-bad" role="alert">{shownErr}</p>}
+      <div id="cc-errors" role="alert" className="mt-1.5 space-y-0.5 text-sm text-bad">
+        {list.map((m) => <p key={m}>{m}</p>)}
+        {!list.length && error && <p>{error}</p>}
+      </div>
       <p className="mt-2 flex items-center gap-1.5 text-xs text-muted">
-        <Lock className="size-3.5" aria-hidden /> Demo card form. Test card 4111 1111 1111 1111, any future date. When Square is connected, this becomes Square&apos;s secure form.
+        <Lock className="size-3.5" aria-hidden /> Demo card form. Test card 4111 1111 1111 1111, expiry {minExp} or later, CVC 111, ZIP 94103. When Square is connected, this becomes Square&apos;s secure form.
       </p>
     </div>
   );

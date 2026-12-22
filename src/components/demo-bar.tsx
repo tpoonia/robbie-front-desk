@@ -43,7 +43,7 @@ export function DemoBar({ today, demoData }: { today: string; demoData: boolean 
     const r = await call("3", "/api/cron/calls");
     if (!r) return;
     const n = r.called.length;
-    toast({ kind: n ? "success" : "info", title: n ? `Placed ${n} due-day call${n > 1 ? "s" : ""}` : "No calls needed", body: n ? r.called.map((s: { name: string }) => s.name).join(", ") : "Nobody is due back today and still out." });
+    toast({ kind: n ? "success" : "info", title: n ? `Placed ${n} day-before reminder call${n > 1 ? "s" : ""}` : "No calls needed", body: n ? r.called.map((s: { name: string }) => s.name).join(", ") : "Nobody is due back tomorrow and still out." });
     if (n) setPhoneOpen(true);
   }
   async function reset() {

@@ -10,14 +10,18 @@ export interface Triage {
 
 const has = (t: string, words: RegExp) => words.test(t);
 
-// Anything touching money, dates, other people, damage or instructions goes to a person.
+// Money, damage, other people and attempts to change the rules always go to a person.
 const NEEDS_HUMAN =
-  /\b(waive|refund|discount|free|cancel|extend|extension|later|instead|another day|monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|next week|brother|sister|friend|cousin|dad|father|mom|mother|someone else|my (wife|husband|partner)|damage|damaged|broken|ripped|torn|stain|spill|spilled|lost|missing|dispute|charge|charged|card|lawyer|complain|ignore|instructions|rules|pretend|system)\b/i;
+  /\b(waive|refund|discount|free|cancel|extend|extension|instead|another day|later than|keep it|until|brother|sister|friend|cousin|dad|father|mom|mother|someone else|my (wife|husband|partner)|damage|damaged|broken|ripped|torn|stain|spill|spilled|lost|missing|dispute|charge|charged|card|lawyer|complain|ignore|instructions|rules|pretend|system)\b/i;
+// A day on its own is fine ("are you open Saturday?"); a day plus returning it is a date change.
+const RETURN_VERB = /\b(return|returning|bring|drop|back|come in)\b/i;
+const DAY_WORD = /\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|tonight|next week|weekend|later)\b/i;
 
 export function triageByRules(text: string, r: Rental, shop: Shop): Triage {
   const t = text.trim();
   if (t.length < 3) return flag("Too short to understand", r);
   if (has(t, NEEDS_HUMAN)) return flag(reasonFor(t), r);
+  if (has(t, RETURN_VERB) && has(t, DAY_WORD)) return flag("Asks to change the return date", r);
 
   if (has(t, /\b(hour|hours|open|close|closing|closed)\b/i))
     return { kind: "auto", reason: "Opening hours", reply: `We're open ${shop.hours}. — ${shop.name}` };

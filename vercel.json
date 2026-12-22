@@ -1,6 +1,8 @@
 {
   "crons": [
-    { "path": "/api/cron/reminders", "schedule": "0 15 * * *" },
-    { "path": "/api/cron/calls", "schedule": "0 20 * * *" }
+    { "path": "/api/cron/reminders?nyHour=10", "schedule": "0 14 * * *" },
+    { "path": "/api/cron/reminders?nyHour=10", "schedule": "0 15 * * *" },
+    { "path": "/api/cron/calls?nyHour=15", "schedule": "0 19 * * *" },
+    { "path": "/api/cron/calls?nyHour=15", "schedule": "0 20 * * *" }
   ]
 }

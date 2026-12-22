@@ -11,6 +11,7 @@ export async function GET() {
     const names = Object.fromEntries(rentals.map((r) => [r.id, r.customerName]));
     return {
       flagged: messages.filter((m) => m.status === "flagged").length,
+      ringing: rentals.filter((r) => r.callOutcome === "ringing").map((r) => ({ rentalId: r.id, name: r.customerName, phone: r.phone, dueDate: r.dueDate })),
       messages: messages.slice(-60).map((m) => ({ ...m, customerName: m.rentalId ? names[m.rentalId] : undefined })),
     };
   });

@@ -1,24 +1,32 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { headers } from "next/headers";
-import { ArrowLeft, CalendarDays, CreditCard, Gem, Mail, Phone, Ruler } from "lucide-react";
+import { ArrowLeft, CalendarDays, CreditCard, Gem, Mail, Phone } from "lucide-react";
 import { getStore } from "@/lib/services/store";
-import { today } from "@/lib/ops";
+import { syncRefunds, today } from "@/lib/ops";
 import { rentalView } from "@/lib/server/views";
 import { StatusBadge } from "@/components/status";
 import { RentalActions } from "@/components/rental-actions";
 import { Timeline } from "@/components/timeline";
-import { CopyLink } from "@/components/copy-link";
+import { FeeCard } from "@/components/fee-card";
+import { PaymentCard } from "@/components/payment-card";
+import { PaymentsPanel } from "@/components/payments-panel";
+import { config } from "@/lib/services/config";
+import { MeasurementsCard } from "@/components/measurements-card";
+import { CallBadge } from "@/components/call-badge";
+import { feeRate, paymentSummary } from "@/lib/domain/rules";
+import { PACKAGES } from "@/lib/domain/shop";
 import { FadeIn } from "@/components/motion";
 import { Card, SectionTitle } from "@/components/ui";
-import { fmtDate, fmtPhone, money, relDays } from "@/lib/format";
+import { fmtDate, fmtPhone, relDays } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
 export default async function RentalPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const store = getStore();
-  const r0 = await store.getRental(id);
+  // Unfinished refunds get their latest status from Square on open.
+  const r0 = (await syncRefunds(id)) ?? (await store.getRental(id));
   if (!r0) notFound();
   const day = await today();
   const r = rentalView(r0, day);
@@ -38,7 +46,7 @@ export default async function RentalPage({ params }: { params: Promise<{ id: str
           <div className="weave px-5 py-6 text-white sm:px-7">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
-                <StatusBadge status={r.display} className="bg-white/95" />
+                <span className="flex flex-wrap gap-2"><StatusBadge status={r.display} className="bg-white/95" /><CallBadge outcome={r.callOutcome} /></span>
                 <h1 className="font-display mt-3 text-3xl sm:text-4xl">{r.customerName}</h1>
                 <p className="mt-1 text-white/70">{r.items}</p>
               </div>
@@ -65,32 +73,12 @@ export default async function RentalPage({ params }: { params: Promise<{ id: str
         </section>
         <aside className="order-first space-y-4 lg:order-none">
           <RentalActions r={r} />
-          {(r.fee.amount > 0 || r.lateFeeCharged > 0) && (
-            <Card className="p-5">
-              <p className="text-sm font-semibold uppercase tracking-[0.08em] text-ink-soft">Late fee</p>
-              <p className="font-display mt-2 text-3xl text-bad">{money(r.fee.amount)}</p>
-              <p className="text-sm text-muted">{r.fee.daysLate} day{r.fee.daysLate === 1 ? "" : "s"} × $40{r.fee.daysLate >= 10 ? " (capped)" : ""}</p>
-              {r.lateFeeCharged > 0 && <p className="mt-2 text-sm text-good">{money(r.lateFeeCharged)} already charged</p>}
-            </Card>
-          )}
-          {measureUrl && (
-            <Card className="p-5">
-              <p className="flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.08em] text-ink-soft"><Ruler className="size-4" aria-hidden /> Measurements</p>
-              {r.measurements?.submittedAt ? (
-                <dl className="mt-3 grid grid-cols-3 gap-2 text-sm">
-                  {(["chest", "waist", "inseam", "sleeve", "neck", "shoe"] as const).map((k) => (
-                    <div key={k} className="rounded-lg bg-paper p-2">
-                      <dt className="text-xs capitalize text-muted">{k}</dt>
-                      <dd className="font-semibold tabular-nums">{r.measurements?.[k] || "—"}</dd>
-                    </div>
-                  ))}
-                </dl>
-              ) : (
-                <p className="mt-2 text-sm text-muted">Not received yet. Send this private link to the groomsman:</p>
-              )}
-              <CopyLink url={measureUrl} />
-            </Card>
-          )}
+          <PaymentCard id={r.id} {...paymentSummary(r)} refunded={r.refundedAmount ?? 0} last4={r.cardLast4} packageName={PACKAGES.find((p) => p.id === r.packageId)?.name} rate={feeRate(r)} />
+          <PaymentsPanel id={r.id} name={r.customerName} payments={r.payments ?? []} cardLast4={r.cardLast4} cardBrand={r.cardBrand}
+            legacyPaid={Math.max(0, Math.round(((r.paidAmount ?? 0) + r.lateFeeCharged - (r.payments ?? []).reduce((t, p) => t + p.amount, 0)) * 100) / 100)}
+            square={{ mode: config.payments, appId: process.env.NEXT_PUBLIC_SQUARE_APP_ID ?? "", locationId: process.env.SQUARE_LOCATION_ID ?? "", env: process.env.SQUARE_ENV === "production" ? "production" : "sandbox" }} />
+          {(r.fee.amount > 0 || r.lateFeeCharged > 0) && <FeeCard amount={r.fee.amount} daysLate={r.fee.daysLate} charged={r.lateFeeCharged} due={r.fee.due} rate={feeRate(r)} />}
+          <MeasurementsCard id={r.id} measurements={r.measurements} measureUrl={measureUrl} />
         </aside>
       </div>
     </div>
