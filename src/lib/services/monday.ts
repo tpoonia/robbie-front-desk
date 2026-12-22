@@ -91,8 +91,11 @@ function toRental(item: Item, c: Record<Key, string>): Rental | undefined {
   }
 }
 
-// --- read cache: the app is the only writer, so writes update it directly ---
-const TTL = Number(process.env.MONDAY_CACHE_SECONDS || 120) * 1000;
+// --- read cache ---
+// Online the app runs on several servers at once, each with its own copy of this cache, so a change
+// made on one server isn't seen by the others until their copy expires. Keep it short: lists may lag
+// by up to 10 seconds, and the rental page and all money operations read the rental fresh.
+const TTL = Number(process.env.MONDAY_CACHE_SECONDS || 10) * 1000;
 let cache: { at: number; rentals: Rental[] } | null = null;
 const fresh = () => cache && Date.now() - cache.at < TTL;
 function put(r: Rental) {

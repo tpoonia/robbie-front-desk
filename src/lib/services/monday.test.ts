@@ -107,3 +107,10 @@ describe("Monday.com adapter (simulated Monday)", () => {
     expect(saved.status).toBe("out");
   });
 });
+
+describe("Monday cache across several servers", () => {
+  it("expires list reads after 10 seconds by default, so another server's change shows up quickly", async () => {
+    const src = (await import("node:fs")).readFileSync(new URL("./monday.ts", import.meta.url), "utf8");
+    expect(src).toMatch(/MONDAY_CACHE_SECONDS \|\| 10\)/);
+  });
+});

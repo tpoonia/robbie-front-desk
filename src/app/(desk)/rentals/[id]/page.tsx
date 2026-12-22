@@ -28,7 +28,8 @@ export default async function RentalPage({ params }: { params: Promise<{ id: str
   const { id } = await params;
   const store = getStore();
   // Unfinished refunds get their latest status from Square on open.
-  const r0 = (await syncRefunds(id)) ?? (await store.getRental(id));
+  // Read fresh: a change just made (cancel, pickup, charge) may have been saved by another server.
+  const r0 = (await syncRefunds(id)) ?? (await store.getRental(id, { fresh: true }));
   if (!r0) notFound();
   const day = await today();
   const r = rentalView(r0, day);

@@ -220,7 +220,8 @@ export const unsettledRefunds = (r: Rental) =>
 /** Ask Square for the latest status of this rental's unfinished refunds and save any change. Never throws. */
 export async function syncRefunds(id: string): Promise<Rental | undefined> {
   try {
-    const r = await getStore().getRental(id);
+    // Fresh: the rental page shows what this returns, and another server may have just changed it.
+    const r = await getStore().getRental(id, { fresh: true });
     if (!r || unsettledRefunds(r).length === 0) return r;
     const latest = new Map<string, string>();
     for (const refundId of unsettledRefunds(r)) latest.set(refundId, await refundStatus(refundId));
