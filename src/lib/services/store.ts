@@ -63,7 +63,7 @@ const MAX_MESSAGES = 3000; // keep the stored history well under the database's 
 
 async function readRedis(): Promise<{ db: Db; v: string }> {
   const [raw, v] = await redis<[string | null, string | null]>(["MGET", KEY, `${KEY}:v`]);
-  return { db: raw ? (JSON.parse(raw) as Db) : seed(), v: v ?? "0" };
+  return { db: withoutSamples(raw ? (JSON.parse(raw) as Db) : seed()), v: v ?? "0" };
 }
 async function writeRedis(db: Db, v: string): Promise<boolean> {
   if (db.messages.length > MAX_MESSAGES) db.messages = db.messages.slice(-MAX_MESSAGES);
@@ -75,7 +75,7 @@ async function load(): Promise<Db> {
   if (persistence === "redis") return (await readRedis()).db;
   if (cache) return cache;
   try {
-    cache = JSON.parse(await fs.readFile(FILE, "utf8")) as Db;
+    cache = withoutSamples(JSON.parse(await fs.readFile(FILE, "utf8")) as Db);
   } catch {
     cache = seed();
     await save(cache);
@@ -205,7 +205,27 @@ export function getStore(): Store {
   return localStore;
 }
 
+/**
+ * With Monday connected, rentals come from the board, so the sample weddings and sample
+ * alerts would point at sample rentals that don't exist there (opening them gave a 404).
+ * Drop anything tied to a sample rental or the sample wedding.
+ */
+export function withoutSamples(db: Db): Db {
+  if (config.store !== "live") return db;
+  const ids = new Set(sampleData().rentals.map((r) => r.id));
+  return {
+    ...db,
+    rentals: db.rentals.filter((r) => !ids.has(r.id)),
+    weddings: db.weddings.filter((w) => w.id !== "w_demo"),
+    messages: db.messages.filter((m) => !(m.rentalId && ids.has(m.rentalId))),
+  };
+}
+
 function seed(): Db {
+  return withoutSamples(sampleData());
+}
+
+function sampleData(): Db {
   const t = nyToday();
   const now = new Date().toISOString();
   const wid = "w_demo";
