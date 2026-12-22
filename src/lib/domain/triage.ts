@@ -1,6 +1,6 @@
 import type { Rental } from "./types";
 import type { Shop } from "./shop";
-import { formatDate } from "./rules";
+import { daysUntil, formatDate } from "./rules";
 
 export interface Triage {
   kind: "auto" | "flag";
@@ -17,7 +17,7 @@ const NEEDS_HUMAN =
 const RETURN_VERB = /\b(return|returning|bring|drop|back|come in)\b/i;
 const DAY_WORD = /\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|tonight|next week|weekend|later)\b/i;
 
-export function triageByRules(text: string, r: Rental, shop: Shop): Triage {
+export function triageByRules(text: string, r: Rental, shop: Shop, today?: string): Triage {
   const t = text.trim();
   if (t.length < 3) return flag("Too short to understand", r);
   if (has(t, NEEDS_HUMAN)) return flag(reasonFor(t), r);
@@ -31,7 +31,7 @@ export function triageByRules(text: string, r: Rental, shop: Shop): Triage {
     return {
       kind: "auto",
       reason: "Due date",
-      reply: `Your rental is due back ${formatDate(r.dueDate)}. — ${shop.name}`,
+      reply: dueReply(r, shop, today),
     };
   if (has(t, /\b(late fee|how much.*late|fee)\b/i))
     return {
@@ -60,4 +60,13 @@ function flag(reason: string, r: Rental): Triage {
     reason,
     reply: `Hi ${name}, thanks for your message. Let me check with the team and get right back to you. — Robbie & Co.`,
   };
+}
+
+/** Overdue renters are told it was due and how late it is, not that it "is due back" on a past date. */
+function dueReply(r: Rental, shop: Shop, today?: string): string {
+  const late = today && r.status !== "returned" ? -daysUntil(r.dueDate, today) : 0;
+  if (late > 0)
+    return `Your rental was due back ${formatDate(r.dueDate)} and is ${late} day${late === 1 ? "" : "s"} late. Please return it as soon as you can. — ${shop.name}`;
+  if (today && late === 0 && r.status !== "returned") return `Your rental is due back today, ${formatDate(r.dueDate)}. — ${shop.name}`;
+  return `Your rental is due back ${formatDate(r.dueDate)}. — ${shop.name}`;
 }

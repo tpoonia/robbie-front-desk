@@ -42,3 +42,6 @@ next-env.d.ts
 
 .data/
 square-report.txt
+.Rhistory
+*.textClipping
+.DS_Store

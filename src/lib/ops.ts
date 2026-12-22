@@ -6,7 +6,7 @@ import { nyToday, outstandingFee, paymentSummary, reminderToSend, sentKeyFor, sh
 import { template } from "@/lib/domain/templates";
 import { demoClockEnabled } from "@/lib/services/config";
 import { getStore } from "@/lib/services/store";
-import { addCard, chargeCard, createCustomerWithCard, disableCard, refundCard, refundStatus } from "@/lib/services/payments";
+import { TEST_MODE_CARD, addCard, chargeCard, createCustomerWithCard, disableCard, isTestModeCard, refundCard, refundStatus } from "@/lib/services/payments";
 import { logMessage, placeCall, sendEmail, sendSms } from "@/lib/services/messaging";
 import { triage } from "@/lib/services/ai";
 import { fmtPhone } from "@/lib/format";
@@ -170,6 +170,8 @@ export async function recordPayment(id: string, rec: PaymentRecord) {
 
 async function take(r: Rental, kind: PaymentKind, amount: number, note: string, key: string) {
   if (!r.squareCardId) throw new Error("No saved card on file for this rental");
+  // A card saved in demo mode isn't in Square: say so plainly instead of raising a false payment alert.
+  if (isTestModeCard(r.squareCardId, r.squareCustomerId)) throw new Error(TEST_MODE_CARD);
   let res;
   try {
     res = await chargeCard({ customerId: r.squareCustomerId, cardId: r.squareCardId, amountDollars: amount, note, idempotencyKey: key, referenceId: r.id });
@@ -398,7 +400,7 @@ export async function handleInbound(from: string, body: string) {
   if (!r) {
     return logMessage({ channel: "sms", direction: "in", from, body, status: "flagged", ai: { kind: "flag", reason: "Unknown number" } });
   }
-  const t = await triage(body, r);
+  const t = await triage(body, r, await today());
   const msg = await logMessage({
     rentalId: r.id,
     channel: "sms",

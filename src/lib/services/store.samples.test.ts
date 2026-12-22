@@ -31,3 +31,12 @@ describe("sample data when Monday is connected", () => {
     expect(db.weddings).toHaveLength(2);
   });
 });
+
+describe("warning when online without a database", () => {
+  it("warns only online (Vercel) without Redis", async () => {
+    const { notSaving } = await load(false);
+    expect(notSaving({ VERCEL: "1" }, "file")).toBe(true);
+    expect(notSaving({ VERCEL: "1" }, "redis")).toBe(false);
+    expect(notSaving({}, "file")).toBe(false);
+  });
+});

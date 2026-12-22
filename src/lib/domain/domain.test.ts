@@ -109,6 +109,15 @@ describe("triageByRules", () => {
     expect(r.kind).toBe("auto");
     expect(r.reply).toContain("Tue, Dec 22");
   });
+  it("tells an overdue renter it was due and how many days late, not that it is due on a past date", () => {
+    const late = triageByRules("When is it due back?", { ...base, status: "out", dueDate: "2026-12-19" }, SHOP, "2026-12-22");
+    expect(late.kind).toBe("auto");
+    expect(late.reply).toContain("was due back Sat, Dec 19 and is 3 days late");
+    const oneDay = triageByRules("when is it due?", { ...base, status: "out", dueDate: "2026-12-21" }, SHOP, "2026-12-22");
+    expect(oneDay.reply).toContain("is 1 day late");
+    const todayDue = triageByRules("when is it due?", { ...base, status: "out", dueDate: "2026-12-22" }, SHOP, "2026-12-22");
+    expect(todayDue.reply).toContain("due back today");
+  });
   it("flags extensions and other people returning", () => {
     expect(triageByRules("can my brother return it saturday", base, SHOP).kind).toBe("flag");
   });

@@ -49,7 +49,11 @@ const REDIS_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_
 const REDIS_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || "";
 const KEY = process.env.REDIS_KEY || "robbie-front-desk:db";
 export const persistence = REDIS_URL && REDIS_TOKEN ? "redis" : "file";
-if (persistence === "file" && process.env.VERCEL) console.warn("[store] Online without a database: add Upstash Redis in Vercel > Storage, or activity, weddings and stock counts won't stick.");
+/** Online (Vercel) with no Redis: each server keeps its own copy, so saves get lost. */
+export function notSaving(env: Record<string, string | undefined> = process.env, mode: string = persistence): boolean {
+  return mode === "file" && !!env.VERCEL;
+}
+if (notSaving()) console.warn("[store] Online without a database: add Upstash Redis in Vercel > Storage, or activity, weddings and stock counts won't stick.");
 
 async function redis<T>(cmd: (string | number)[]): Promise<T> {
   const res = await fetch(REDIS_URL, { method: "POST", headers: { Authorization: `Bearer ${REDIS_TOKEN}` }, body: JSON.stringify(cmd), cache: "no-store" });

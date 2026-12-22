@@ -12,6 +12,7 @@ import { FeeCard } from "@/components/fee-card";
 import { PaymentCard } from "@/components/payment-card";
 import { PaymentsPanel } from "@/components/payments-panel";
 import { config } from "@/lib/services/config";
+import { isTestModeCard } from "@/lib/services/payments";
 import { MeasurementsCard } from "@/components/measurements-card";
 import { CallBadge } from "@/components/call-badge";
 import { feeRate, paymentSummary } from "@/lib/domain/rules";
@@ -61,7 +62,7 @@ export default async function RentalPage({ params }: { params: Promise<{ id: str
             <Info icon={<Phone className="size-4" />} label="Phone"><a href={`tel:${r.phone}`} className="hover:underline">{fmtPhone(r.phone)}</a></Info>
             <Info icon={<Mail className="size-4" />} label="Email">{r.email ? <a href={`mailto:${r.email}`} title={r.email} className="block truncate hover:underline">{r.email}</a> : <span className="text-muted">None</span>}</Info>
             <Info icon={<CalendarDays className="size-4" />} label="Pickup → due">{fmtDate(r.pickupDate)} → <strong>{fmtDate(r.dueDate)}</strong>{r.status === "out" && <span className="block text-sm text-muted">Due {relDays(r.daysToDue)}</span>}</Info>
-            <Info icon={<CreditCard className="size-4" />} label="Card on file">{r.cardLast4 ? `${r.cardBrand ?? "Card"} ···· ${r.cardLast4}` : <span className="text-muted">No card</span>}</Info>
+            <Info icon={<CreditCard className="size-4" />} label="Card on file">{r.cardLast4 ? `${r.cardBrand ?? "Card"} ···· ${r.cardLast4}` : <span className="text-muted">No card</span>}{r.cardLast4 && isTestModeCard(r.squareCardId, r.squareCustomerId) && <span className="block text-sm text-bad">Test-mode card: replace before charging</span>}</Info>
           </dl>
         </Card>
       </FadeIn>
@@ -74,7 +75,7 @@ export default async function RentalPage({ params }: { params: Promise<{ id: str
         <aside className="order-first space-y-4 lg:order-none">
           <RentalActions r={r} />
           <PaymentCard id={r.id} {...paymentSummary(r)} refunded={r.refundedAmount ?? 0} last4={r.cardLast4} packageName={PACKAGES.find((p) => p.id === r.packageId)?.name} rate={feeRate(r)} />
-          <PaymentsPanel id={r.id} name={r.customerName} payments={r.payments ?? []} cardLast4={r.cardLast4} cardBrand={r.cardBrand}
+          <PaymentsPanel id={r.id} name={r.customerName} payments={r.payments ?? []} cardLast4={r.cardLast4} cardBrand={r.cardBrand} cardIsTest={isTestModeCard(r.squareCardId, r.squareCustomerId)}
             legacyPaid={Math.max(0, Math.round(((r.paidAmount ?? 0) + r.lateFeeCharged - (r.payments ?? []).reduce((t, p) => t + p.amount, 0)) * 100) / 100)}
             square={{ mode: config.payments, appId: process.env.NEXT_PUBLIC_SQUARE_APP_ID ?? "", locationId: process.env.SQUARE_LOCATION_ID ?? "", env: process.env.SQUARE_ENV === "production" ? "production" : "sandbox" }} />
           {(r.fee.amount > 0 || r.lateFeeCharged > 0) && <FeeCard amount={r.fee.amount} daysLate={r.fee.daysLate} charged={r.lateFeeCharged} due={r.fee.due} rate={feeRate(r)} />}

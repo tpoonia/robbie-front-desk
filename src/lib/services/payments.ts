@@ -124,6 +124,13 @@ export async function createCustomerWithCard(input: CustomerInput): Promise<Save
  * idempotencyKey: the same key for the same intended charge, so a retry after a timeout
  * (or two servers racing) gets Square's original payment back instead of a second one.
  */
+/** Cards and payments made while Square was in demo mode have fake IDs that real Square doesn't know. */
+export const TEST_MODE_CARD = "This card was saved while Square was in test mode, so Square doesn't have it. Use Replace card to add the customer's card, then charge again.";
+export const TEST_MODE_PAYMENT = "This payment was made while Square was in test mode, so there's nothing in Square to refund.";
+export function isTestModeCard(cardId?: string, customerId?: string): boolean {
+  return config.payments === "live" && (!!cardId?.startsWith("ccof:demo") || !!customerId?.startsWith("DEMO_"));
+}
+
 export async function chargeCard(opts: { customerId: string; cardId: string; amountDollars: number; note: string; idempotencyKey: string; referenceId?: string }): Promise<ChargeResult> {
   const cents = Math.round(opts.amountDollars * 100);
   if (!Number.isFinite(cents) || cents <= 0) throw new Error("Nothing to charge");
@@ -131,6 +138,7 @@ export async function chargeCard(opts: { customerId: string; cardId: string; amo
     if (opts.cardId.includes("decline")) throw new Error("Square: Card declined (GENERIC_DECLINE)");
     return { paymentId: `DEMO_PAY_${opts.idempotencyKey.slice(0, 8)}` };
   }
+  if (isTestModeCard(opts.cardId, opts.customerId)) throw new Error(TEST_MODE_CARD);
   const p = await square<{ payment: { id: string; receipt_url?: string } }>("/payments", {
     idempotency_key: opts.idempotencyKey,
     source_id: opts.cardId,
@@ -155,6 +163,7 @@ export async function refundCard(opts: { paymentId: string; amountDollars: numbe
   const cents = Math.round(opts.amountDollars * 100);
   if (!Number.isFinite(cents) || cents <= 0) throw new Error("Nothing to refund");
   if (config.payments === "demo") return { refundId: `DEMO_REF_${opts.idempotencyKey.slice(0, 8)}`, status: "DEMO" };
+  if (opts.paymentId.startsWith("DEMO_")) throw new Error(TEST_MODE_PAYMENT);
   const r = await square<{ refund: { id: string; status: string } }>("/refunds", {
     idempotency_key: opts.idempotencyKey,
     payment_id: opts.paymentId,

@@ -12,8 +12,8 @@ import type { PaymentRecord } from "@/lib/domain/types";
 const LABEL = { deposit: "Deposit", balance: "Balance", late: "Late fee" } as const;
 const c = (n: number) => Math.round(n * 100);
 
-export function PaymentsPanel({ id, name, payments, legacyPaid, cardLast4, cardBrand, square }: {
-  id: string; name: string; payments: PaymentRecord[]; legacyPaid: number; cardLast4: string; cardBrand?: string; square: SquareConfig;
+export function PaymentsPanel({ id, name, payments, legacyPaid, cardLast4, cardBrand, cardIsTest, square }: {
+  id: string; name: string; payments: PaymentRecord[]; legacyPaid: number; cardLast4: string; cardBrand?: string; cardIsTest?: boolean; square: SquareConfig;
 }) {
   const [replacing, setReplacing] = useState(false);
   const [refunding, setRefunding] = useState<string | null>(null);
@@ -25,6 +25,11 @@ export function PaymentsPanel({ id, name, payments, legacyPaid, cardLast4, cardB
         <p className="text-sm">{cardLast4 ? <><span className="font-medium">{cardBrand ?? "Card"} ···· {cardLast4}</span><span className="text-muted"> on file</span></> : <span className="text-muted">No card on file</span>}</p>
         <Button size="sm" variant="outline" onClick={() => setReplacing((v) => !v)} aria-expanded={replacing}>{replacing ? "Cancel" : cardLast4 ? "Replace card" : "Add card"}</Button>
       </div>
+      {cardIsTest && (
+        <p role="status" className="mt-2 rounded-lg bg-bad-soft px-3 py-2 text-sm text-bad">
+          This card was saved while Square was in test mode, so Square can&apos;t charge it. Replace the card before charging.
+        </p>
+      )}
       <AnimatePresence initial={false}>
         {replacing && (
           <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
