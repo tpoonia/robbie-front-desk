@@ -3,6 +3,8 @@ export interface Shop {
   phone: string;
   address: string;
   hours: string;
+  /** Closing time by weekday, Sunday first, for short texts ("open until 7pm"). */
+  closesAt: string[];
   lateFeePerDay: number;
   lateFeeCapDays: number;
   /** Where the reminder call transfers to when the customer presses 2. */
@@ -15,7 +17,8 @@ export const SHOP: Shop = {
   name: "Robbie & Co.",
   phone: "212.904.1384",
   address: "149 West 36th Street, New York, NY 10018 (between 7th Ave & Broadway)",
-  hours: "Mon–Fri 10am–7pm, Sat 10am–6:30pm, Sun 10am–6pm",
+  hours: "Mon-Fri 10am-7pm, Sat 10am-6:30pm, Sun 10am-6pm",
+  closesAt: ["6pm", "7pm", "7pm", "7pm", "7pm", "7pm", "6:30pm"],
   lateFeePerDay: num(process.env.LATE_FEE_PER_DAY, 40),
   lateFeeCapDays: num(process.env.LATE_FEE_CAP_DAYS, 10),
   transferPhone: process.env.SHOP_PHONE_NUMBER || "+12129041384",

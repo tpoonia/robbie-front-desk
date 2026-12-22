@@ -6,11 +6,18 @@ import { Button } from "./ui";
 import { useToast } from "./toast";
 import { money } from "@/lib/format";
 
-export function ChargeButton({ id, amount, last4, name, size = "sm", full }: { id: string; amount: number; last4: string; name: string; size?: "sm" | "md"; full?: boolean }) {
+export function ChargeButton({ id, amount, last4, name, size = "sm", full, blocked }: { id: string; amount: number; last4: string; name: string; size?: "sm" | "md"; full?: boolean; blocked?: boolean }) {
   const [busy, setBusy] = useState(false);
   const router = useRouter();
   const toast = useToast();
   if (amount <= 0) return null;
+  // The card on file was saved in demo mode and isn't in Square: don't offer a charge that can only fail.
+  if (blocked)
+    return (
+      <Button variant="outline" size={size} disabled title="This card was saved in test mode. Replace the card on the rental page first." className={full ? "w-full" : "relative z-10 shrink-0"}>
+        {full ? `Replace card to charge ${money(amount)}` : <><span className="hidden sm:inline">Replace card</span> {money(amount)}</>}
+      </Button>
+    );
   async function charge() {
     if (!confirm(`Charge ${money(amount)} late fee to ${name}'s card ending ${last4}?`)) return;
     setBusy(true);

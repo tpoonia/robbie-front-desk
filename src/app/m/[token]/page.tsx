@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { CustomerLinkMissing } from "@/components/customer-link-missing";
 import { getStore } from "@/lib/services/store";
 import { MeasureForm } from "@/components/measure-form";
 
@@ -9,7 +9,7 @@ export default async function MeasurePage({ params }: { params: Promise<{ token:
   const { token } = await params;
   const store = getStore();
   const r = await store.findRentalByToken(token);
-  if (!r) notFound();
+  if (!r) return <CustomerLinkMissing />;
   const w = r.weddingId ? await store.getWedding(r.weddingId) : undefined;
   return (
     <main className="mx-auto max-w-2xl px-4 py-10 sm:py-16">

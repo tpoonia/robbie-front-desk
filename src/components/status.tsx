@@ -4,6 +4,7 @@ import { cn } from "@/lib/cn";
 const map: Record<DisplayStatus, { label: string; cls: string; dot: string }> = {
   reserved: { label: "Reserved", cls: "bg-info-soft text-info", dot: "bg-info" },
   ready: { label: "Ready for pickup", cls: "bg-brass-soft text-brass-2", dot: "bg-brass" },
+  missed: { label: "Pickup missed", cls: "bg-warn-soft text-warn", dot: "bg-warn" },
   out: { label: "Out", cls: "bg-paper-2 text-ink-soft", dot: "bg-ink-soft" },
   "due-today": { label: "Due today", cls: "bg-warn-soft text-warn", dot: "bg-warn" },
   overdue: { label: "Overdue", cls: "bg-bad-soft text-bad", dot: "bg-bad" },

@@ -197,3 +197,26 @@ export async function refundStatus(refundId: string): Promise<string> {
   if (!res.ok || !json.refund) throw new Error(`Square: ${json.errors?.[0]?.detail ?? `HTTP ${res.status}`}`);
   return json.refund.status;
 }
+
+/**
+ * Who this rental is filed under in Square, and a link to them in the Square Dashboard.
+ * A new rental reuses the Square customer with the same phone (or email), so the name there can differ
+ * from the name typed on the rental. Never throws: a Square hiccup just hides the line.
+ */
+export async function squareCustomerInfo(customerId?: string): Promise<{ name: string; url: string } | null> {
+  if (config.payments !== "live" || !customerId || customerId.startsWith("DEMO_")) return null;
+  try {
+    const res = await fetch(`${base()}/customers/${encodeURIComponent(customerId)}`, {
+      headers: { Authorization: `Bearer ${env("SQUARE_ACCESS_TOKEN")}`, "Square-Version": env("SQUARE_VERSION") || SQUARE_VERSION },
+      cache: "no-store",
+    });
+    const json = (await res.json().catch(() => ({}))) as { customer?: { given_name?: string; family_name?: string; company_name?: string } };
+    if (!res.ok || !json.customer) return null;
+    const c = json.customer;
+    const name = [c.given_name, c.family_name].filter(Boolean).join(" ") || c.company_name || "Unnamed customer";
+    const dash = env("SQUARE_ENV") === "production" ? "https://app.squareup.com" : "https://app.squareupsandbox.com";
+    return { name, url: `${dash}/dashboard/customers/directory/customer/${encodeURIComponent(customerId)}` };
+  } catch {
+    return null;
+  }
+}

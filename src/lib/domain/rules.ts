@@ -35,6 +35,8 @@ export function lateFee(
 }
 
 export function displayStatus(r: Rental, today: string): DisplayStatus {
+  // Booked but never collected, and the return date has passed: nobody owes a late fee, staff should follow up.
+  if ((r.status === "reserved" || r.status === "ready") && daysUntil(r.dueDate, today) < 0) return "missed";
   if (r.status !== "out") return r.status;
   const d = daysUntil(r.dueDate, today);
   if (d === 0) return "due-today";

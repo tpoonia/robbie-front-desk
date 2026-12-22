@@ -130,3 +130,15 @@ describe("triageByRules", () => {
     expect(triageByRules("hmm", base, SHOP).kind).toBe("flag");
   });
 });
+
+describe("missed pickups", () => {
+  it("a booking never collected whose return date passed shows as Pickup missed, owes nothing, gets no reminders", async () => {
+    const { displayStatus, outstandingFee, reminderToSend } = await import("./rules");
+    const r = { ...base, status: "reserved" as const, pickupDate: "2026-12-17", dueDate: "2026-12-21" };
+    expect(displayStatus(r, "2026-12-22")).toBe("missed");
+    expect(displayStatus({ ...r, status: "ready" }, "2026-12-22")).toBe("missed");
+    expect(displayStatus(r, "2026-12-21")).toBe("reserved");
+    expect(outstandingFee(r, "2026-12-22").due).toBe(0);
+    expect(reminderToSend(r, "2026-12-22")).toBeNull();
+  });
+});

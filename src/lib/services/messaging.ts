@@ -5,6 +5,7 @@ import { getStore } from "./store";
 import { mondayNote } from "./monday";
 import { stamp } from "./clock";
 import { esc as xmlEsc } from "./voice";
+import { smsText } from "@/lib/domain/sms";
 
 const twilioAuth = () => "Basic " + Buffer.from(`${env("TWILIO_ACCOUNT_SID")}:${env("TWILIO_AUTH_TOKEN")}`).toString("base64");
 
@@ -38,6 +39,8 @@ async function log(m: Omit<Message, "id" | "at"> & { at?: string }) {
 }
 
 export async function sendSms(opts: { to: string; body: string; rentalId?: string; key?: string; at?: string }) {
+  // Plain characters only, so a text is billed as 1 segment, not 3 (see lib/domain/sms.ts).
+  opts = { ...opts, body: smsText(opts.body) };
   try {
     if (config.sms === "live") await twilio("Messages.json", { To: opts.to, From: env("TWILIO_FROM"), Body: opts.body });
     return await log({ rentalId: opts.rentalId, channel: "sms", direction: "out", to: opts.to, body: opts.body, key: opts.key, at: opts.at, status: config.sms === "live" ? "sent" : "delivered" });

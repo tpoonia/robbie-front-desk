@@ -20,7 +20,8 @@ export default async function TodayPage() {
   const views = rentals.map((r) => rentalView(r, day));
   const overdue = views.filter((r) => r.display === "overdue").sort((a, b) => b.fee.daysLate - a.fee.daysLate);
   const dueToday = views.filter((r) => r.display === "due-today");
-  const pickups = views.filter((r) => (r.status === "reserved" || r.status === "ready") && r.pickupDate <= day);
+  const pickups = views.filter((r) => (r.display === "reserved" || r.display === "ready") && r.pickupDate <= day);
+  const missed = views.filter((r) => r.display === "missed");
   const soon = views.filter((r) => r.display === "out" && r.daysToDue <= 2);
   const out = views.filter((r) => r.status === "out");
   const flagged = messages.filter((m) => m.status === "flagged").reverse();
@@ -76,7 +77,7 @@ export default async function TodayPage() {
                 <BorderBeam />
                 {overdue.map((r) => (
                   <StaggerItem key={r.id} className="relative">
-                    <RentalRow r={r} extra={<ChargeButton id={r.id} amount={r.fee.due} last4={r.cardLast4} name={r.customerName} />} />
+                    <RentalRow r={r} extra={<ChargeButton id={r.id} amount={r.fee.due} last4={r.cardLast4} name={r.customerName} blocked={r.cardIsTest} />} />
                   </StaggerItem>
                 ))}
               </Stagger>
@@ -106,6 +107,16 @@ export default async function TodayPage() {
               <EmptyState icon={<Shirt className="size-5" />} title="No pickups today" />
             )}
           </section>
+
+          {missed.length > 0 && (
+            <section aria-labelledby="h-missed">
+              <SectionTitle count={missed.length}><span id="h-missed">Pickup missed</span></SectionTitle>
+              <p className="-mt-1 mb-3 text-sm text-muted">Booked but never collected, and the return date has passed. No late fee applies. Call the customer, or refund the deposit from the rental page.</p>
+              <Stagger className="space-y-2.5">
+                {missed.map((r) => <StaggerItem key={r.id} className="relative"><RentalRow r={r} /></StaggerItem>)}
+              </Stagger>
+            </section>
+          )}
 
           {soon.length > 0 && (
             <section aria-labelledby="h-soon">

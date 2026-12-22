@@ -27,3 +27,16 @@ describe("cards and payments saved in demo mode, once Square is live", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 });
+
+describe("which Square customer a rental is filed under", () => {
+  it("reads the name from Square and links to the sandbox dashboard", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ customer: { given_name: "tushar", family_name: "poonIa" } }) })));
+    expect(await pay.squareCustomerInfo("K0NMCT3")).toEqual({ name: "tushar poonIa", url: "https://app.squareupsandbox.com/dashboard/customers/directory/customer/K0NMCT3" });
+  });
+  it("hides the line for demo customers and when Square fails", async () => {
+    expect(await pay.squareCustomerInfo("DEMO_CUS")).toBeNull();
+    expect(await pay.squareCustomerInfo(undefined)).toBeNull();
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("network down"); }));
+    expect(await pay.squareCustomerInfo("K0NMCT3")).toBeNull();
+  });
+});

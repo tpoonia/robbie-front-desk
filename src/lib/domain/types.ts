@@ -1,5 +1,5 @@
 export type RentalStatus = "reserved" | "ready" | "out" | "returned";
-export type DisplayStatus = "reserved" | "ready" | "out" | "due-today" | "overdue" | "returned";
+export type DisplayStatus = "reserved" | "ready" | "missed" | "out" | "due-today" | "overdue" | "returned";
 export type MessageKey = "ready" | "d4" | "d3" | "d2" | "d1" | "d0" | "overdue" | "call" | "thanks";
 export type Fit = "men" | "women";
 export type CallOutcome = "ringing" | "confirmed" | "transferred" | "voicemail" | "no-answer";

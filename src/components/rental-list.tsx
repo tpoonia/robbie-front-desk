@@ -14,6 +14,7 @@ const FILTERS: { key: "all" | DisplayStatus; label: string }[] = [
   { key: "out", label: "Out" },
   { key: "ready", label: "Ready" },
   { key: "reserved", label: "Reserved" },
+  { key: "missed", label: "Pickup missed" },
   { key: "returned", label: "Returned" },
 ];
 

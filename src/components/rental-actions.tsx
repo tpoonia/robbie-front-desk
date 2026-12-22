@@ -38,7 +38,7 @@ export function RentalActions({ r }: { r: RentalView }) {
           Mark returned
         </Button>
       )}
-      {r.fee.due > 0 && <ChargeButton id={r.id} amount={r.fee.due} last4={r.cardLast4} name={r.customerName} size="md" full />}
+      {r.fee.due > 0 && <ChargeButton id={r.id} amount={r.fee.due} last4={r.cardLast4} name={r.customerName} size="md" full blocked={r.cardIsTest} />}
       {r.status === "returned" && r.fee.due === 0 && <p className="text-sm text-good">All done. Nothing owed.</p>}
       {r.status === "returned" && (
         <Button className="w-full" variant="ghost" size="sm" loading={busy === "undo-return"} onClick={() => confirm("Undo the return? The rental goes back to “out” and reminders resume.") && act("undo-return", "Return undone. Reminders resume.")} icon={<RotateCcw className="size-4" aria-hidden />}>

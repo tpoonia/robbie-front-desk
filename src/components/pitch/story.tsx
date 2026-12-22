@@ -170,10 +170,11 @@ export function PitchStory({ monthlyCost, hoursSaved, strip }: { monthlyCost: nu
           <p className="text-xs font-semibold uppercase tracking-[0.25em] text-brass-2">Running cost</p>
           <h2 className="font-display mt-3 text-4xl leading-tight sm:text-5xl">About <CountUp value={monthlyCost} prefix="$" /> a month.</h2>
           <p className="mt-4 text-lg text-muted">Texts, calls, hosting and AI at around 300 rentals a month. Square and Monday.com are already paid for.</p>
+          <p className="mt-3 text-sm text-muted">Plus about $20 once to register the shop&apos;s texting number with US carriers. Square&apos;s usual card fees apply as today.</p>
         </div>
         <TiltCard className="rounded-3xl">
           <div data-reveal className="group rounded-3xl bg-ink p-8 text-white shadow-lift">
-            {[["Texts and calls (Twilio)", "$20–30"], ["Hosting (Vercel)", "$20"], ["AI replies (Claude)", "a few dollars"], ["Email", "$0–20"], ["Square, Monday.com", "already paid"]].map(([k, v]) => (
+            {[["Texts and calls (Twilio)", "$30–40"], ["Hosting (Vercel Pro)", "$20"], ["AI replies (Claude)", "a few dollars"], ["Email", "$0–20"], ["Square, Monday.com", "already paid"]].map(([k, v]) => (
               <p key={k} className="flex justify-between border-b border-white/10 py-3 text-white/80 last:border-0"><span>{k}</span><span className="font-semibold text-white">{v}</span></p>
             ))}
           </div>

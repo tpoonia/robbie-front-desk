@@ -7,7 +7,7 @@ import { Button, Card } from "./ui";
 import { useToast } from "./toast";
 import { money } from "@/lib/format";
 
-export function PaymentCard({ id, price, paid, balance, depositDue, last4, packageName, rate, refunded = 0 }: { id: string; refunded?: number; price: number; paid: number; balance: number; depositDue: number; last4: string; packageName?: string; rate: number }) {
+export function PaymentCard({ id, price, paid, balance, depositDue, last4, packageName, rate, refunded = 0, cardIsTest }: { id: string; refunded?: number; cardIsTest?: boolean; price: number; paid: number; balance: number; depositDue: number; last4: string; packageName?: string; rate: number }) {
   const [busy, setBusy] = useState<string | null>(null);
   const router = useRouter();
   const toast = useToast();
@@ -40,8 +40,8 @@ export function PaymentCard({ id, price, paid, balance, depositDue, last4, packa
             {refunded > 0 && <div className="col-span-2"><dt className="inline text-muted">Refunded: </dt><dd className="inline font-semibold text-bad">{money(refunded)}</dd></div>}
           </dl>
           <div className="mt-4 space-y-2">
-            {depositDue > 0 && <Button className="w-full" variant="brass" loading={busy === "deposit"} onClick={() => charge("deposit", depositDue)}>Charge {money(depositDue)} deposit</Button>}
-            {balance > 0 && <Button className="w-full" variant={depositDue > 0 ? "outline" : "brass"} loading={busy === "balance"} onClick={() => charge("balance", balance)}>Charge {money(balance)} {paid > 0 ? "balance" : "in full"}</Button>}
+            {depositDue > 0 && <Button className="w-full" variant="brass" disabled={cardIsTest} title={cardIsTest ? "Replace the test-mode card first" : undefined} loading={busy === "deposit"} onClick={() => charge("deposit", depositDue)}>Charge {money(depositDue)} deposit</Button>}
+            {balance > 0 && <Button className="w-full" variant={depositDue > 0 ? "outline" : "brass"} disabled={cardIsTest} title={cardIsTest ? "Replace the test-mode card first" : undefined} loading={busy === "balance"} onClick={() => charge("balance", balance)}>Charge {money(balance)} {paid > 0 ? "balance" : "in full"}</Button>}
             {balance === 0 && <p className="flex items-center gap-1.5 text-sm font-medium text-good"><CheckCircle2 className="size-4" aria-hidden /> Paid in full</p>}
           </div>
         </>

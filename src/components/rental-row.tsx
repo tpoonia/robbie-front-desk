@@ -10,6 +10,7 @@ export function RentalRow({ r, extra }: { r: RentalView; extra?: React.ReactNode
     r.display === "reserved" ? `Pickup ${relDays(daysFrom(r.pickupDate, r))} · ${fmtDate(r.pickupDate)}`
     : r.display === "ready" ? `Ready · pickup ${fmtDate(r.pickupDate)}`
     : r.display === "returned" ? `Returned · was due ${fmtDate(r.dueDate)}`
+    : r.display === "missed" ? `Never picked up · was due back ${fmtDate(r.dueDate)}`
     : r.display === "overdue" ? `${r.fee.daysLate} day${r.fee.daysLate === 1 ? "" : "s"} late · ${money(r.fee.amount)} fee`
     : `Due ${relDays(r.daysToDue)} · ${fmtDate(r.dueDate)}`;
   return (

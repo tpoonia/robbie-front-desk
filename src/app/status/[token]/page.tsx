@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { CustomerLinkMissing } from "@/components/customer-link-missing";
 import { getStore } from "@/lib/services/store";
 import { partyMembers } from "@/lib/party";
 import { PartyGrid } from "@/components/party-grid";
@@ -11,7 +11,7 @@ export default async function GroomStatus({ params }: { params: Promise<{ token:
   const { token } = await params;
   const store = getStore();
   const w = await store.findWeddingByToken(token);
-  if (!w) notFound();
+  if (!w) return <CustomerLinkMissing />;
   const members = partyMembers(w, await store.listRentals());
   return (
     <main className="mx-auto max-w-3xl px-4 py-10 sm:py-16">
