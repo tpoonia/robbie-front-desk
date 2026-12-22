@@ -1,5 +1,5 @@
-export type RentalStatus = "reserved" | "ready" | "out" | "returned";
-export type DisplayStatus = "reserved" | "ready" | "missed" | "out" | "due-today" | "overdue" | "returned";
+export type RentalStatus = "reserved" | "ready" | "out" | "returned" | "cancelled";
+export type DisplayStatus = "reserved" | "ready" | "missed" | "out" | "due-today" | "overdue" | "returned" | "cancelled";
 export type MessageKey = "ready" | "d4" | "d3" | "d2" | "d1" | "d0" | "overdue" | "call" | "thanks";
 export type Fit = "men" | "women";
 export type CallOutcome = "ringing" | "confirmed" | "transferred" | "voicemail" | "no-answer";
@@ -37,6 +37,9 @@ export interface Rental {
   status: RentalStatus;
   /** Date it came back (YYYY-MM-DD). The late fee stops counting here. */
   returnedDate?: string;
+  /** Booking called off before pickup (YYYY-MM-DD), and why. Any deposit refund is a separate, staff-approved step. */
+  cancelledDate?: string;
+  cancelReason?: string;
   consent: boolean;
   weddingId?: string;
   measureToken?: string;

@@ -37,7 +37,7 @@ export function DemoPhone({ open, onClose }: { open: boolean; onClose: () => voi
     };
     load();
     fetch("/api/rentals").then((x) => x.json()).then((r) => {
-      const list: RentalLite[] = (r.rentals ?? []).filter((x: RentalLite) => x.status !== "returned");
+      const list: RentalLite[] = (r.rentals ?? []).filter((x: RentalLite) => x.status !== "returned" && x.status !== "cancelled");
       setRentals(list);
       setWho((w) => w || "all");
     });

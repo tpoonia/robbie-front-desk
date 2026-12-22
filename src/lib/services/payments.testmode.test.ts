@@ -40,3 +40,28 @@ describe("which Square customer a rental is filed under", () => {
     expect(await pay.squareCustomerInfo("K0NMCT3")).toBeNull();
   });
 });
+
+describe("payments made in Square outside the Front Desk", () => {
+  const sq = (id: string, extra: Record<string, unknown>) => ({ id, customer_id: "CUS1", status: "COMPLETED", created_at: "2026-12-22T10:00:00Z", amount_money: { amount: 5000 }, ...extra });
+  it("lists only this customer's completed payments the app didn't record and that aren't another rental's", async () => {
+    let url = "";
+    vi.stubGlobal("fetch", vi.fn(async (u: string) => { url = u; return { ok: true, status: 200, json: async () => ({ payments: [
+      sq("RECORDED", { reference_id: "R1" }),
+      sq("OTHER_RENTAL", { reference_id: "R2" }),
+      sq("DASHBOARD", { note: "Late fee", receipt_url: "https://squareup.com/r/1" }),
+      sq("TAGGED_HERE_NOT_RECORDED", { reference_id: "R1", amount_money: { amount: 2000 } }),
+      sq("FAILED", { status: "FAILED" }),
+      sq("OTHER_CUSTOMER", { customer_id: "CUS2" }),
+    ] }) }; }));
+    const out = await pay.paymentsNotInApp({ id: "R1", squareCustomerId: "CUS1", createdAt: "2026-12-20T12:00:00Z", payments: [{ id: "RECORDED" }] });
+    expect(out.map((p) => p.id)).toEqual(["DASHBOARD", "TAGGED_HERE_NOT_RECORDED"]);
+    expect(out[0]).toMatchObject({ amount: 50, note: "Late fee", receiptUrl: "https://squareup.com/r/1" });
+    expect(url).toContain("location_id=LTEST");
+    expect(url).toContain("begin_time=2026-12-19");
+  });
+  it("stays quiet for demo customers and when Square can't be reached", async () => {
+    expect(await pay.paymentsNotInApp({ id: "R1", squareCustomerId: "DEMO_CUS" })).toEqual([]);
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("down"); }));
+    expect(await pay.paymentsNotInApp({ id: "R1", squareCustomerId: "CUS1" })).toEqual([]);
+  });
+});

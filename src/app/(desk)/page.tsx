@@ -111,7 +111,7 @@ export default async function TodayPage() {
           {missed.length > 0 && (
             <section aria-labelledby="h-missed">
               <SectionTitle count={missed.length}><span id="h-missed">Pickup missed</span></SectionTitle>
-              <p className="-mt-1 mb-3 text-sm text-muted">Booked but never collected, and the return date has passed. No late fee applies. Call the customer, or refund the deposit from the rental page.</p>
+              <p className="-mt-1 mb-3 text-sm text-muted">Booked but never collected, and the return date has passed. No late fee applies. Open each one to call the customer or cancel the booking (refund the deposit there if it isn&apos;t kept).</p>
               <Stagger className="space-y-2.5">
                 {missed.map((r) => <StaggerItem key={r.id} className="relative"><RentalRow r={r} /></StaggerItem>)}
               </Stagger>

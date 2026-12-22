@@ -9,6 +9,7 @@ const map: Record<DisplayStatus, { label: string; cls: string; dot: string }> = 
   "due-today": { label: "Due today", cls: "bg-warn-soft text-warn", dot: "bg-warn" },
   overdue: { label: "Overdue", cls: "bg-bad-soft text-bad", dot: "bg-bad" },
   returned: { label: "Returned", cls: "bg-good-soft text-good", dot: "bg-good" },
+  cancelled: { label: "Cancelled", cls: "bg-paper-2 text-muted", dot: "bg-muted" },
 };
 
 export function StatusBadge({ status, className }: { status: DisplayStatus; className?: string }) {

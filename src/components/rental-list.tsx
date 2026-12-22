@@ -16,6 +16,7 @@ const FILTERS: { key: "all" | DisplayStatus; label: string }[] = [
   { key: "reserved", label: "Reserved" },
   { key: "missed", label: "Pickup missed" },
   { key: "returned", label: "Returned" },
+  { key: "cancelled", label: "Cancelled" },
 ];
 
 export function RentalList({ rentals, initialFilter }: { rentals: RentalView[]; initialFilter?: string }) {

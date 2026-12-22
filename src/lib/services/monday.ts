@@ -56,7 +56,7 @@ async function columns(board: string): Promise<Record<Key, string>> {
   return out;
 }
 
-const statusLabel = { reserved: "Reserved", ready: "Ready", out: "Out", returned: "Returned" } as const;
+const statusLabel = { reserved: "Reserved", ready: "Ready", out: "Out", returned: "Returned", cancelled: "Cancelled" } as const;
 
 function values(r: Rental, c: Record<Key, string>) {
   const v: Record<string, unknown> = {

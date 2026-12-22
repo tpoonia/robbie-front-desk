@@ -220,3 +220,42 @@ export async function squareCustomerInfo(customerId?: string): Promise<{ name: s
     return null;
   }
 }
+
+export interface OutsidePayment { id: string; amount: number; at: string; note?: string; receiptUrl?: string }
+
+/**
+ * Payments this customer made in Square that the app never recorded (charged from the Square
+ * Dashboard, an invoice, or the Square app). Shown on the rental so nobody charges twice.
+ * Payments tagged with a different rental number belong to that rental and are left out.
+ * Never throws: if Square can't be reached the warning simply doesn't show.
+ */
+export async function paymentsNotInApp(r: { id: string; squareCustomerId?: string; createdAt?: string; payments?: { id: string }[] }): Promise<OutsidePayment[]> {
+  if (config.payments !== "live" || !r.squareCustomerId || r.squareCustomerId.startsWith("DEMO_")) return [];
+  const known = new Set((r.payments ?? []).map((p) => p.id));
+  const since = new Date(Date.parse(r.createdAt ?? "") - 864e5 || Date.now() - 90 * 864e5).toISOString();
+  const out: OutsidePayment[] = [];
+  try {
+    let cursor: string | undefined;
+    for (let page = 0; page < 5; page++) {
+      const q = new URLSearchParams({ begin_time: since, sort_order: "ASC", limit: "100", location_id: env("SQUARE_LOCATION_ID") });
+      if (cursor) q.set("cursor", cursor);
+      const res = await fetch(`${base()}/payments?${q}`, {
+        headers: { Authorization: `Bearer ${env("SQUARE_ACCESS_TOKEN")}`, "Square-Version": env("SQUARE_VERSION") || SQUARE_VERSION },
+        cache: "no-store",
+      });
+      if (!res.ok) return [];
+      const j = (await res.json()) as { payments?: { id: string; customer_id?: string; reference_id?: string; status: string; created_at: string; note?: string; receipt_url?: string; amount_money?: { amount: number } }[]; cursor?: string };
+      for (const p of j.payments ?? []) {
+        if (p.customer_id !== r.squareCustomerId || known.has(p.id)) continue;
+        if (p.status !== "COMPLETED" && p.status !== "APPROVED") continue;
+        if (p.reference_id && p.reference_id !== r.id) continue; // another rental's payment
+        out.push({ id: p.id, amount: (p.amount_money?.amount ?? 0) / 100, at: p.created_at, note: p.note, receiptUrl: p.receipt_url });
+      }
+      cursor = j.cursor;
+      if (!cursor) break;
+    }
+  } catch {
+    return [];
+  }
+  return out;
+}

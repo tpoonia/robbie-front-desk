@@ -11,7 +11,7 @@ export async function handle(fn: () => Promise<unknown>) {
   } catch (e) {
     if (e instanceof ZodError) return ok({ error: friendlyIssues(e) }, 400);
     const msg = (e as Error).message || "Something went wrong";
-    const status = /not found/i.test(msg) ? 404 : /out of stock/i.test(msg) ? 409 : /no late fee|nothing to charge|nothing to refund|nothing left|no deposit|no saved card|invalid|unknown style|authoriz|refund|declined|another charge|already going through|test mode/i.test(msg) ? 400 : 500;
+    const status = /not found/i.test(msg) ? 404 : /out of stock/i.test(msg) ? 409 : /no late fee|nothing to charge|nothing to refund|nothing left|no deposit|no saved card|invalid|unknown style|authoriz|refund|declined|another charge|already going through|test mode|can be cancelled|isn.t cancelled|out of stock/i.test(msg) ? 400 : 500;
     if (status === 500) console.error(e);
     return ok({ error: msg }, status);
   }

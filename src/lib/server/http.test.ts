@@ -21,3 +21,10 @@ describe("API errors staff can read", () => {
     expect(res.status).toBe(500);
   });
 });
+
+describe("cancel errors are fixable (400)", () => {
+  it("answers 400 for cancelling a suit that's out", async () => {
+    const res = await handle(async () => { throw new Error("Only a booking that hasn't been picked up can be cancelled"); });
+    expect(res.status).toBe(400);
+  });
+});

@@ -147,7 +147,7 @@ interface Booking {
  */
 export function available(styleId: string, stock: number, rentals: Booking[], pickup: string, due: string, today: string, excludeId?: string): number {
   const taken = rentals.filter((r) => {
-    if (r.styleId !== styleId || r.status === "returned" || r.id === excludeId) return false;
+    if (r.styleId !== styleId || r.status === "returned" || r.status === "cancelled" || r.id === excludeId) return false;
     const end = r.status === "out" && r.dueDate < today ? "9999-12-31" : r.dueDate;
     return r.pickupDate <= due && end >= pickup;
   }).length;

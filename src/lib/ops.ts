@@ -319,6 +319,32 @@ export async function markReady(id: string) {
   return updated;
 }
 
+/** Call off a booking that hasn't been picked up. Frees the stock. Refunding a deposit stays a separate, staff-approved step. */
+export async function cancelRental(id: string, reason?: string) {
+  const r = await mustGet(id);
+  if (r.status === "cancelled") return r;
+  if (r.status !== "reserved" && r.status !== "ready") throw new Error("Only a booking that hasn't been picked up can be cancelled");
+  const why = (reason ?? "").trim().slice(0, 120);
+  const updated = await getStore().updateRental(id, { status: "cancelled", cancelledDate: await today(), cancelReason: why || undefined });
+  const paid = (r.payments ?? []).reduce((t, p) => t + p.amount, 0) - (r.refundedAmount ?? 0);
+  await logMessage({ rentalId: id, channel: "note", direction: "out", status: "handled",
+    body: `Booking cancelled${why ? `: ${why}` : ""}.${paid > 0 ? ` ${fmt$(paid)} was paid; refund it from Card and payments if the deposit isn't kept.` : ""}` });
+  return updated;
+}
+
+/** Undo a cancellation made by mistake: back to reserved (if the style is still free for those dates). */
+export async function restoreRental(id: string) {
+  const r = await mustGet(id);
+  if (r.status !== "cancelled") throw new Error("This booking isn't cancelled");
+  if (r.styleId) {
+    const item = (await inventory(r.pickupDate, r.dueDate)).find((s) => s.id === r.styleId);
+    if (item && item.available <= 0) throw new Error(`${item.name} is out of stock for those dates`);
+  }
+  const updated = await getStore().updateRental(id, { status: "reserved", cancelledDate: undefined, cancelReason: undefined });
+  await logMessage({ rentalId: id, channel: "note", direction: "out", status: "handled", body: "Cancellation undone. Booking is reserved again." });
+  return updated;
+}
+
 export async function markPickedUp(id: string) {
   await mustGet(id);
   return getStore().updateRental(id, { status: "out" });

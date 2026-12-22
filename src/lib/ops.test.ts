@@ -283,3 +283,46 @@ describe("payments, measurements and calls", () => {
     expect(ops.unsettledRefunds(r)).toEqual(["A"]);
   });
 });
+
+describe("cancelling a booking", () => {
+  beforeEach(async () => { await getStore().reset(); });
+
+  it("cancels a booking before pickup, frees the suit, notes any money to refund, and can be undone", async () => {
+    const style = "black-black-sterling-471";
+    await ops.setStock(style, 1);
+    const pick = addDays(day, 3), due = addDays(day, 6);
+    const r = await fresh({ status: "reserved", styleId: style, pickupDate: pick, dueDate: due, payments: [{ id: "DEMO_PAY_1", kind: "deposit", amount: 100, at: "2027-03-01T00:00:00Z" }] });
+    expect((await ops.inventory(pick, due)).find((s) => s.id === style)!.available).toBe(0);
+
+    const c = await ops.cancelRental(r.id, "Event postponed");
+    expect(c).toMatchObject({ status: "cancelled", cancelReason: "Event postponed" });
+    expect((await ops.inventory(pick, due)).find((s) => s.id === style)!.available).toBe(1);
+    const note = (await getStore().listMessages(r.id)).at(-1)!;
+    expect(note.body).toContain("Booking cancelled: Event postponed. $100 was paid; refund it");
+
+    const back = await ops.restoreRental(r.id);
+    expect(back.status).toBe("reserved");
+    expect(back.cancelReason).toBeUndefined();
+  });
+
+  it("won't cancel a suit that's already out, and won't restore if the suit was rebooked", async () => {
+    const out = await fresh({ status: "out" });
+    await expect(ops.cancelRental(out.id)).rejects.toThrow(/hasn't been picked up/);
+
+    const style = "black-black-sterling-471";
+    await ops.setStock(style, 1);
+    const pick = addDays(day, 3), due = addDays(day, 6);
+    const a = await fresh({ status: "reserved", styleId: style, pickupDate: pick, dueDate: due });
+    await ops.cancelRental(a.id);
+    await fresh({ status: "reserved", styleId: style, pickupDate: pick, dueDate: due, phone: "+12125550888" });
+    await expect(ops.restoreRental(a.id)).rejects.toThrow(/out of stock/);
+  });
+
+  it("cancelled bookings show as Cancelled and get no reminders", async () => {
+    const { displayStatus, reminderToSend } = await import("@/lib/domain/rules");
+    const r = await fresh({ status: "reserved", pickupDate: addDays(day, -5), dueDate: addDays(day, -1) });
+    const c = await ops.cancelRental(r.id);
+    expect(displayStatus(c, day)).toBe("cancelled");
+    expect(reminderToSend(c, day)).toBeNull();
+  });
+});

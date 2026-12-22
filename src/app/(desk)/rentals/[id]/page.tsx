@@ -12,7 +12,8 @@ import { FeeCard } from "@/components/fee-card";
 import { PaymentCard } from "@/components/payment-card";
 import { PaymentsPanel } from "@/components/payments-panel";
 import { config } from "@/lib/services/config";
-import { isTestModeCard, squareCustomerInfo } from "@/lib/services/payments";
+import { isTestModeCard, paymentsNotInApp, squareCustomerInfo } from "@/lib/services/payments";
+import { OutsidePayments } from "@/components/outside-payments";
 import { MeasurementsCard } from "@/components/measurements-card";
 import { CallBadge } from "@/components/call-badge";
 import { feeRate, paymentSummary } from "@/lib/domain/rules";
@@ -31,7 +32,7 @@ export default async function RentalPage({ params }: { params: Promise<{ id: str
   if (!r0) notFound();
   const day = await today();
   const r = rentalView(r0, day);
-  const [messages, wedding, inSquare] = await Promise.all([store.listMessages(id), r.weddingId ? store.getWedding(r.weddingId) : undefined, squareCustomerInfo(r.squareCustomerId)]);
+  const [messages, wedding, inSquare, outside] = await Promise.all([store.listMessages(id), r.weddingId ? store.getWedding(r.weddingId) : undefined, squareCustomerInfo(r.squareCustomerId), paymentsNotInApp(r)]);
   const sameName = inSquare && inSquare.name.trim().toLowerCase() === r.customerName.trim().toLowerCase();
   const h = await headers();
   const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
@@ -80,6 +81,7 @@ export default async function RentalPage({ params }: { params: Promise<{ id: str
         </section>
         <aside className="order-first space-y-4 lg:order-none">
           <RentalActions r={r} />
+          <OutsidePayments items={outside} squareUrl={inSquare?.url} />
           <PaymentCard id={r.id} {...paymentSummary(r)} cardIsTest={r.cardIsTest} refunded={r.refundedAmount ?? 0} last4={r.cardLast4} packageName={PACKAGES.find((p) => p.id === r.packageId)?.name} rate={feeRate(r)} />
           <PaymentsPanel id={r.id} name={r.customerName} payments={r.payments ?? []} cardLast4={r.cardLast4} cardBrand={r.cardBrand} cardIsTest={isTestModeCard(r.squareCardId, r.squareCustomerId)}
             legacyPaid={Math.max(0, Math.round(((r.paidAmount ?? 0) + r.lateFeeCharged - (r.payments ?? []).reduce((t, p) => t + p.amount, 0)) * 100) / 100)}
